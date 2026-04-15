@@ -15,6 +15,30 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
         XCTAssertEqual(command.arguments, ["devicectl", "list", "devices", "--json-output", "/tmp/out.json"])
     }
 
+    func testLaunchPlacesOptionsBeforeBundleIdentifier() throws {
+      let command: DeviceCtl.Command = .launch(
+        "DEVICE-ID",
+        appBundleId: "com.example.app",
+        options: [.payloadURL("exampleapp://route?plan_id=AUTO1"), .terminateExisting]
+      )
+
+      XCTAssertEqual(
+        command.arguments,
+        [
+          "devicectl",
+          "device",
+          "process",
+          "launch",
+          "--device",
+          "DEVICE-ID",
+          "--payload-url",
+          "exampleapp://route?plan_id=AUTO1",
+          "--terminate-existing",
+          "com.example.app",
+        ]
+      )
+    }
+
     func testDeviceListDecoding() throws {
         let json = """
         {
@@ -45,4 +69,52 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
         XCTAssertEqual(decoded.devices[1].platform, .tvOS)
         XCTAssertEqual(decoded.devices[1].connectionState, .disconnected)
     }
+
+      func testOpenURLForAppUnwrapsWrappedDeepLinkTarget() throws {
+        let wrappedURL = "https://example.com/launch?URL=exampleapp://registration?name=TEST_USER&company=Example%20Company&authToken=cbb24098-099a-42be-9c2d-afea56701eea&server=https%3A%2F%2Fapi.example.com%2Fsync%2F"
+
+        let command: DeviceCtl.Command = .openURL(
+          "DEVICE-ID",
+          url: wrappedURL,
+          appBundleId: "com.example.app",
+          options: [.terminateExisting]
+        )
+
+        XCTAssertEqual(
+          command.arguments,
+          [
+            "devicectl",
+            "device",
+            "process",
+            "launch",
+            "--device",
+            "DEVICE-ID",
+            "--payload-url",
+            "exampleapp://registration?name=TEST_USER&company=Example Company&authToken=cbb24098-099a-42be-9c2d-afea56701eea&server=https://api.example.com/sync/",
+            "--terminate-existing",
+            "com.example.app",
+          ]
+        )
+      }
+
+      func testOpenURLForSafariKeepsWrappedURLIntact() throws {
+        let wrappedURL = "https://example.com/launch?URL=exampleapp://registration?name=TEST_USER&company=Example%20Company"
+
+        let command: DeviceCtl.Command = .openURL("DEVICE-ID", url: wrappedURL)
+
+        XCTAssertEqual(
+          command.arguments,
+          [
+            "devicectl",
+            "device",
+            "process",
+            "launch",
+            "--device",
+            "DEVICE-ID",
+            "--payload-url",
+            wrappedURL,
+            "com.apple.mobilesafari",
+          ]
+        )
+      }
 }
