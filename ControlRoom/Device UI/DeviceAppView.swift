@@ -25,6 +25,7 @@ struct DeviceAppView: View {
     @State private var filesCancellable: AnyCancellable?
     @State private var cancellables = Set<AnyCancellable>()
     @State private var appFiles: [DeviceCtl.AppFile] = []
+    @State private var directoryEntriesByPath: [String: [ExplorerEntry]] = [:]
     @State private var currentDirectory = ""
     @State private var selectedFilePaths = Set<String>()
     @State private var explorerMessage = ""
@@ -76,56 +77,7 @@ struct DeviceAppView: View {
     }
 
     private var explorerEntries: [ExplorerEntry] {
-        let prefix = currentDirectory.isEmpty ? "" : currentDirectory + "/"
-        var entriesByID: [String: ExplorerEntry] = [:]
-
-        for file in appFiles {
-            let relativePath = file.relativePath
-
-            if currentDirectory.isNotEmpty {
-                guard relativePath.hasPrefix(prefix) || relativePath == currentDirectory else { continue }
-                guard relativePath != currentDirectory else { continue }
-            }
-
-            let remainder: String
-            if prefix.isEmpty {
-                remainder = relativePath
-            } else {
-                remainder = String(relativePath.dropFirst(prefix.count))
-            }
-
-            let pathComponents = remainder.split(separator: "/", omittingEmptySubsequences: true)
-            guard let firstComponent = pathComponents.first else { continue }
-
-            let childName = String(firstComponent)
-            let childID = prefix.isEmpty ? childName : prefix + childName
-
-            if pathComponents.count == 1 {
-                entriesByID[childID] = ExplorerEntry(
-                    id: childID,
-                    name: file.name,
-                    isDirectory: file.isDirectory,
-                    size: file.size,
-                    lastModified: file.lastModDate
-                )
-            } else if entriesByID[childID] == nil {
-                entriesByID[childID] = ExplorerEntry(
-                    id: childID,
-                    name: childName,
-                    isDirectory: true,
-                    size: nil,
-                    lastModified: nil
-                )
-            }
-        }
-
-        return entriesByID.values.sorted { lhs, rhs in
-            if lhs.isDirectory != rhs.isDirectory {
-                return lhs.isDirectory && !rhs.isDirectory
-            }
-
-            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-        }
+        directoryEntriesByPath[currentDirectory] ?? []
     }
 
     private var selectedExplorerEntries: [ExplorerEntry] {
@@ -229,35 +181,44 @@ struct DeviceAppView: View {
     }
 
     private var applicationDeepLinkRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
-                Button("Open in App", action: openURLInSelectedApp)
-                    .disabled(!isApplicationSelected || lastOpenURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Button("Open in Safari", action: openURLInSafari)
-                    .disabled(lastOpenURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                Menu("Saved Links") {
-                    ForEach(deepLinks.links) { link in
-                        Menu(link.name) {
-                            Button("Open in App") { openInSelectedApp(link) }
-                                .disabled(!isApplicationSelected)
-                            Button("Open in Safari") { openInSafari(link) }
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Launch a URL in the selected app or let Safari and the system resolve it normally.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+
+                HStack {
+                    TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
+                    Button("Open in App", action: openURLInSelectedApp)
+                        .disabled(!isApplicationSelected || lastOpenURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Open in Safari", action: openURLInSafari)
+                        .disabled(lastOpenURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Menu("Saved Links") {
+                        ForEach(deepLinks.links) { link in
+                            Menu(link.name) {
+                                Button("Open in App") { openInSelectedApp(link) }
+                                    .disabled(!isApplicationSelected)
+                                Button("Open in Safari") { openInSafari(link) }
+                            }
+                        }
+
+                        if deepLinks.links.isEmpty == false {
+                            Divider()
+                        }
+
+                        Button("Customize…") {
+                            UIState.shared.currentSheet = .deepLinkEditor
                         }
                     }
-
-                    if deepLinks.links.isEmpty == false {
-                        Divider()
-                    }
-
-                    Button("Customize…") {
-                        UIState.shared.currentSheet = .deepLinkEditor
-                    }
+                    .frame(width: 120)
                 }
-                .frame(width: 120)
-            }
 
-            Toggle("Restart app first", isOn: $shouldRestartAppBeforeOpeningURL)
-                .disabled(!isApplicationSelected)
+                Toggle("Restart app first", isOn: $shouldRestartAppBeforeOpeningURL)
+                    .disabled(!isApplicationSelected)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("URL Launch", systemImage: "link")
         }
     }
 
@@ -511,12 +472,14 @@ struct DeviceAppView: View {
     private func refreshFiles() {
         guard selectedApplication.bundleIdentifier.isNotEmpty else {
             appFiles = []
+            directoryEntriesByPath = [:]
             explorerMessage = ""
             return
         }
 
         guard supportsFileOperations else {
             appFiles = []
+            directoryEntriesByPath = [:]
             selectedFilePaths.removeAll()
             explorerMessage = fileOperationsDisabledReason
             return
@@ -540,8 +503,8 @@ struct DeviceAppView: View {
             }, receiveValue: { filesList in
                 self.selectedFilePaths.removeAll()
                 self.appFiles = filesList.appFiles
-
-                self.explorerMessage = self.explorerEntries.isEmpty ? "This folder is empty." : ""
+                self.directoryEntriesByPath = Self.makeDirectoryEntries(from: filesList.appFiles)
+                self.updateExplorerMessageForCurrentDirectory()
             })
     }
 
@@ -550,13 +513,24 @@ struct DeviceAppView: View {
 
         let pathComponents = currentDirectory.split(separator: "/").dropLast()
         currentDirectory = pathComponents.joined(separator: "/")
-        refreshFiles()
+        selectedFilePaths.removeAll()
+        updateExplorerMessageForCurrentDirectory()
     }
 
     private func open(_ entry: ExplorerEntry) {
         guard entry.isDirectory else { return }
         currentDirectory = entry.id
-        refreshFiles()
+        selectedFilePaths.removeAll()
+        updateExplorerMessageForCurrentDirectory()
+    }
+
+    private func updateExplorerMessageForCurrentDirectory() {
+        guard supportsFileOperations else {
+            explorerMessage = fileOperationsDisabledReason
+            return
+        }
+
+        explorerMessage = explorerEntries.isEmpty ? "This folder is empty." : ""
     }
 
     private func uploadFiles() {
@@ -654,12 +628,73 @@ struct DeviceAppView: View {
 }
 
 private extension DeviceAppView {
+    static func makeDirectoryEntries(from appFiles: [DeviceCtl.AppFile]) -> [String: [ExplorerEntry]] {
+        var entriesByDirectory: [String: [String: ExplorerEntry]] = ["": [:]]
+
+        for file in appFiles {
+            let pathComponents = file.relativePath
+                .split(separator: "/", omittingEmptySubsequences: true)
+                .map(String.init)
+
+            guard pathComponents.isNotEmpty else { continue }
+
+            var parentDirectory = ""
+
+            for (index, component) in pathComponents.enumerated() {
+                let entryID = parentDirectory.isEmpty ? component : parentDirectory + "/" + component
+                let isLeaf = index == pathComponents.count - 1
+
+                let entry = ExplorerEntry(
+                    id: entryID,
+                    name: isLeaf ? file.name : component,
+                    isDirectory: isLeaf ? file.isDirectory : true,
+                    size: isLeaf ? file.size : nil,
+                    lastModified: isLeaf ? file.lastModDate : nil
+                )
+
+                var siblings = entriesByDirectory[parentDirectory] ?? [:]
+                if let existing = siblings[entryID] {
+                    siblings[entryID] = existing.merging(with: entry)
+                } else {
+                    siblings[entryID] = entry
+                }
+                entriesByDirectory[parentDirectory] = siblings
+
+                if isLeaf, file.isDirectory {
+                    entriesByDirectory[entryID, default: [:]] = entriesByDirectory[entryID, default: [:]]
+                }
+
+                parentDirectory = entryID
+            }
+        }
+
+        return entriesByDirectory.mapValues { siblings in
+            siblings.values.sorted { lhs, rhs in
+                if lhs.isDirectory != rhs.isDirectory {
+                    return lhs.isDirectory && !rhs.isDirectory
+                }
+
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+        }
+    }
+
     struct ExplorerEntry: Identifiable, Hashable {
         let id: String
         let name: String
         let isDirectory: Bool
         let size: Int?
         let lastModified: Date?
+
+        func merging(with other: ExplorerEntry) -> ExplorerEntry {
+            ExplorerEntry(
+                id: id,
+                name: other.name,
+                isDirectory: isDirectory || other.isDirectory,
+                size: other.size ?? size,
+                lastModified: other.lastModified ?? lastModified
+            )
+        }
 
         var sizeText: String {
             guard let size else { return "—" }
