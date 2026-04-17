@@ -31,7 +31,11 @@ struct DeviceAppView: View {
     @State private var explorerMessage = ""
     @State private var currentAppIcon: NSImage?
     @State private var isLoadingFiles = false
+    @State private var canDisplayFiles = false
     @State private var isPerformingFileOperation = false
+    @State private var fileOperationCompletedCount = 0
+    @State private var fileOperationTotalCount = 0
+    @State private var fileOperationVerb = ""
     @State private var shouldShowDeleteFilesConfirmation = false
 
     let device: DeviceCtl.Device
@@ -73,7 +77,11 @@ struct DeviceAppView: View {
     }
 
     private var fileOperationsDisabledReason: String {
-        "File browsing and transfer are available only for development builds and the Files app."
+        "Can’t read this app’s data container. Is this a development build or the Files app?"
+    }
+
+    private var shouldShowFileExplorer: Bool {
+        isApplicationSelected && supportsFileOperations && canDisplayFiles
     }
 
     private var explorerEntries: [ExplorerEntry] {
@@ -100,10 +108,11 @@ struct DeviceAppView: View {
 
     var body: some View {
         ScrollView {
-            Form {
+            VStack(alignment: .leading, spacing: 20) {
                 applicationSection
                 filesSection
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
         }
         .tabItem() {
@@ -139,10 +148,11 @@ struct DeviceAppView: View {
         } message: {
             Text(selectedExplorerEntries.map(\.name).joined(separator: ", "))
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var applicationSection: some View {
-        Section {
+        GroupBox {
             applicationPickerRow
             applicationSummaryRow
             applicationDeepLinkRow
@@ -164,31 +174,29 @@ struct DeviceAppView: View {
     }
 
     private var applicationSummaryRow: some View {
-        HStack {
+        VStack(alignment: .leading, spacing: 12) {
             AppSummaryView(application: currentApplication, iconOverride: currentAppIcon)
-            Spacer()
 
-            VStack(alignment: .trailing) {
-                HStack {
-                    Button("Launch", action: launchApp)
-                    Button("Terminate", action: terminateApp)
-                    Button("Restart", action: restartApp)
-                    Button("Uninstall", action: confirmDeleteApp)
-                }
-                .disabled(currentApplication == .default)
+            HStack {
+                Button("Launch", action: launchApp)
+                Button("Terminate", action: terminateApp)
             }
+
+            HStack {
+                Button("Restart", action: restartApp)
+                Button("Uninstall", action: confirmDeleteApp)
+            }
+            .disabled(currentApplication == .default)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var applicationDeepLinkRow: some View {
-        GroupBox {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Launch a URL in the selected app or let Safari and the system resolve it normally.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
 
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
                 HStack {
-                    TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
                     Button("Open in App", action: openURLInSelectedApp)
                         .disabled(!isApplicationSelected || lastOpenURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button("Open in Safari", action: openURLInSafari)
@@ -210,56 +218,58 @@ struct DeviceAppView: View {
                             UIState.shared.currentSheet = .deepLinkEditor
                         }
                     }
-                    .frame(width: 120)
                 }
-
-                Toggle("Restart app first", isOn: $shouldRestartAppBeforeOpeningURL)
-                    .disabled(!isApplicationSelected)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        } label: {
-            Label("URL Launch", systemImage: "link")
+
+            Toggle("Restart app first", isOn: $shouldRestartAppBeforeOpeningURL)
+                .disabled(!isApplicationSelected)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var filesSection: some View {
-        Section {
+        GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                filesToolbarRow
+                if shouldShowFileExplorer {
+                    filesToolbarRow
 
-                if explorerMessage.isNotEmpty {
-                    Text(explorerMessage)
-                        .foregroundColor(.secondary)
-                        .font(.caption)
+                    if explorerMessage.isNotEmpty {
+                        Text(explorerMessage)
+                            .foregroundColor(.secondary)
+                            .font(.caption)
+                    }
+
+                    if isPerformingFileOperation, fileOperationTotalCount > 0 {
+                        fileOperationProgressView
+                    }
+
+                    filesContentView
+                } else {
+                    filesUnavailableView
                 }
-
-                if isApplicationSelected && !supportsFileOperations {
-                    Label(fileOperationsDisabledReason, systemImage: "exclamationmark.triangle")
-                        .foregroundColor(.secondary)
-                        .font(.caption)
-                }
-
-                filesContentView
             }
-        } header: {
-            Text("Files")
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("Files", systemImage: "folder")
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var filesToolbarRow: some View {
-        VStack{
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Current folder:")
                     .foregroundColor(.secondary)
-            }
-            HStack {
                 Text(displayedDirectory)
                     .textSelection(.enabled)
             }
-
-            HStack {                
+            HStack {
                 Button("Go Up One Level", action: navigateUp)
                     .disabled(currentDirectory.isEmpty || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations)
+                Button("Refresh Files", action: refreshFiles)
+                    .disabled(!isApplicationSelected || isLoadingFiles || isPerformingFileOperation)
+            }
+            HStack {
                 Button("Add File to iPad", action: uploadFiles)
                     .disabled(!isApplicationSelected || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations || uploadDestinationPath == nil)
                 Button("Add File to Mac", action: downloadSelectedFiles)
@@ -267,28 +277,48 @@ struct DeviceAppView: View {
                 Button("Delete", role: .destructive, action: confirmDeleteFiles)
                     .disabled(selectedExplorerEntries.isEmpty || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations)
             }
-            HStack {
-                Button("Refresh Files", action: refreshFiles)
-                    .disabled(!isApplicationSelected || isLoadingFiles || isPerformingFileOperation)
-            }
         }
+    }
+
+    private var fileOperationProgressView: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ProgressView(value: Double(fileOperationCompletedCount), total: Double(fileOperationTotalCount))
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("\(fileOperationVerb) \(fileOperationCompletedCount) of \(fileOperationTotalCount) item\(fileOperationTotalCount == 1 ? "" : "s")…")
+                .foregroundColor(.secondary)
+                .font(.caption)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
     private var filesContentView: some View {
-        if isApplicationSelected && supportsFileOperations {
+        if shouldShowFileExplorer {
             Table(explorerEntries, selection: $selectedFilePaths) {
                 TableColumn("Name", content: nameCell)
                 TableColumn("Size", content: sizeCell)
                 TableColumn("Modified", content: modifiedCell)
             }
             .frame(minHeight: 300)
-        } else if isApplicationSelected {
-            Text(fileOperationsDisabledReason)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var filesUnavailableView: some View {
+        if isLoadingFiles {
+            Text("Checking whether this app exposes a readable data container…")
                 .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else if isApplicationSelected {
+            Label(fileOperationsDisabledReason, systemImage: "questionmark.folder")
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Text("Select an app to browse its data container.")
                 .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -382,7 +412,6 @@ struct DeviceAppView: View {
                 }
                 print("🔄 Restarting process \(pid) for \(self.lastBundleID)")
                 DeviceCtl.terminate(self.device.udid, pid: pid) { _ in
-                    // Wait a bit then relaunch
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                         self.launchApp()
                     }
@@ -405,7 +434,7 @@ struct DeviceAppView: View {
     func uninstallApp() {
         DeviceCtl.uninstall(device.udid, appID: selectedApplication.bundleIdentifier)
     }
-    
+
     /// Loads the list of applications from the device using devicectl.
     private func loadApplications(preferredBundleID: String? = nil, previousBundleIDs: Set<String>? = nil) {
         print("📱 Loading applications for device: \(device.udid)")
@@ -470,23 +499,24 @@ struct DeviceAppView: View {
     }
 
     private func refreshFiles() {
+        filesCancellable?.cancel()
+        selectedFilePaths.removeAll()
+        appFiles = []
+        directoryEntriesByPath = [:]
+        canDisplayFiles = false
+
         guard selectedApplication.bundleIdentifier.isNotEmpty else {
-            appFiles = []
-            directoryEntriesByPath = [:]
             explorerMessage = ""
             return
         }
 
         guard supportsFileOperations else {
-            appFiles = []
-            directoryEntriesByPath = [:]
-            selectedFilePaths.removeAll()
             explorerMessage = fileOperationsDisabledReason
             return
         }
 
         isLoadingFiles = true
-        explorerMessage = "Loading \(displayedDirectory)…"
+        explorerMessage = "Checking app container…"
 
         filesCancellable = DeviceCtl.listApplicationFiles(device.udid, appBundleId: selectedApplication.bundleIdentifier)
             .receive(on: DispatchQueue.main)
@@ -494,16 +524,15 @@ struct DeviceAppView: View {
                 self.isLoadingFiles = false
 
                 if case .failure(let error) = completion {
-                    if self.appFiles.isEmpty {
-                        self.explorerMessage = self.message(for: error)
-                    } else {
-                        self.explorerMessage = "Showing the last successful listing. " + self.message(for: error)
-                    }
+                    self.canDisplayFiles = false
+                    self.appFiles = []
+                    self.directoryEntriesByPath = [:]
+                    self.explorerMessage = self.message(for: error)
                 }
             }, receiveValue: { filesList in
-                self.selectedFilePaths.removeAll()
                 self.appFiles = filesList.appFiles
                 self.directoryEntriesByPath = Self.makeDirectoryEntries(from: filesList.appFiles)
+                self.canDisplayFiles = true
                 self.updateExplorerMessageForCurrentDirectory()
             })
     }
@@ -550,14 +579,21 @@ struct DeviceAppView: View {
             return
         }
 
+        fileOperationVerb = "Uploading"
+        fileOperationCompletedCount = 0
+        fileOperationTotalCount = urls.count
         isPerformingFileOperation = true
         explorerMessage = "Uploading \(urls.count) item\(urls.count == 1 ? "" : "s")…"
 
-        DeviceCtl.copyItemsToApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourceURLs: urls, destinationPath: destinationPath) { result in
+        DeviceCtl.copyItemsToApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourceURLs: urls, destinationPath: destinationPath, progress: { completedCount, totalCount in
+            self.fileOperationCompletedCount = completedCount
+            self.fileOperationTotalCount = totalCount
+        }) { result in
             self.isPerformingFileOperation = false
 
             switch result {
             case .success:
+                self.fileOperationCompletedCount = self.fileOperationTotalCount
                 self.explorerMessage = "Upload complete."
                 self.refreshFiles()
             case .failure(let error):
@@ -576,14 +612,21 @@ struct DeviceAppView: View {
 
         guard panel.runModal() == .OK, let destinationDirectory = panel.url else { return }
 
+        fileOperationVerb = "Downloading"
+        fileOperationCompletedCount = 0
+        fileOperationTotalCount = selectedExplorerEntries.count
         isPerformingFileOperation = true
         explorerMessage = "Downloading \(selectedExplorerEntries.count) item\(selectedExplorerEntries.count == 1 ? "" : "s")…"
 
-        DeviceCtl.copyItemsFromApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourcePaths: selectedExplorerEntries.map(\.id), destinationDirectory: destinationDirectory) { result in
+        DeviceCtl.copyItemsFromApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourcePaths: selectedExplorerEntries.map(\.id), destinationDirectory: destinationDirectory, progress: { completedCount, totalCount in
+            self.fileOperationCompletedCount = completedCount
+            self.fileOperationTotalCount = totalCount
+        }) { result in
             self.isPerformingFileOperation = false
 
             switch result {
             case .success:
+                self.fileOperationCompletedCount = self.fileOperationTotalCount
                 self.explorerMessage = "Download complete."
             case .failure(let error):
                 self.explorerMessage = self.message(for: error)
@@ -619,12 +662,13 @@ struct DeviceAppView: View {
         case .missingCommand:
             return "xcrun could not be launched."
         case .missingOutput:
-            return "The device did not return the expected response."
+            return fileOperationsDisabledReason
         case .unknown(let underlyingError):
             let description = underlyingError.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-            return description.isEmpty ? "The file operation failed." : description
+            return description.isEmpty ? fileOperationsDisabledReason : description
         }
     }
+
 }
 
 private extension DeviceAppView {
@@ -715,9 +759,18 @@ private extension DeviceAppView {
     }()
 }
 
+extension Notification.Name {
+    static let deviceAppInstallDidFinish = Notification.Name("deviceAppInstallDidFinish")
+}
+
+enum DeviceAppInstallNotification {
+    static let bundleIdentifierKey = "bundleIdentifier"
+}
+
 struct DeviceAppView_Previews: PreviewProvider {
     static var previews: some View {
         DeviceAppView(device: .preview)
             .environmentObject(Preferences())
+            .environmentObject(DeepLinksController())
     }
 }

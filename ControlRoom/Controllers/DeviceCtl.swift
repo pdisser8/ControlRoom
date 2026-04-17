@@ -187,15 +187,23 @@ enum DeviceCtl: CommandLineCommandExecuter {
         return executeJSONOutput(.listApplicationFiles(deviceId, appBundleId: appBundleId, subdirectory: subdirectory, flags: [.jsonOutput(outputURL.path)]), outputURL: outputURL)
     }
 
-    static func copyItemsToApplicationContainer(_ deviceId: String, appBundleId: String, sourceURLs: [URL], destinationPath: String, removeExistingContent: Bool = false, completion: ((Result<Data, DeviceCtl.Error>) -> Void)? = nil) {
+    static func copyItemsToApplicationContainer(_ deviceId: String, appBundleId: String, sourceURLs: [URL], destinationPath: String, removeExistingContent: Bool = false, progress: ((Int, Int) -> Void)? = nil, completion: ((Result<Data, DeviceCtl.Error>) -> Void)? = nil) {
         let normalizedDestination = normalizeRemotePath(destinationPath)
+        let totalCount = sourceURLs.count
 
         DispatchQueue.global(qos: .userInitiated).async {
-            for sourceURL in sourceURLs {
+            DispatchQueue.main.async {
+                progress?(0, totalCount)
+            }
+
+            for (index, sourceURL) in sourceURLs.enumerated() {
                 let explicitDestination = explicitRemoteDestination(basePath: normalizedDestination, sourceURL: sourceURL)
 
                 switch runFileCommand(.copyToAppDataContainer(deviceId, appBundleId: appBundleId, sourcePaths: [sourceURL.path], destination: explicitDestination, removeExistingContent: removeExistingContent)) {
                 case .success:
+                    DispatchQueue.main.async {
+                        progress?(index + 1, totalCount)
+                    }
                     continue
                 case .failure(let error):
                     DispatchQueue.main.async {
@@ -211,14 +219,23 @@ enum DeviceCtl: CommandLineCommandExecuter {
         }
     }
 
-    static func copyItemsFromApplicationContainer(_ deviceId: String, appBundleId: String, sourcePaths: [String], destinationDirectory: URL, completion: ((Result<Data, DeviceCtl.Error>) -> Void)? = nil) {
+    static func copyItemsFromApplicationContainer(_ deviceId: String, appBundleId: String, sourcePaths: [String], destinationDirectory: URL, progress: ((Int, Int) -> Void)? = nil, completion: ((Result<Data, DeviceCtl.Error>) -> Void)? = nil) {
+        let totalCount = sourcePaths.count
+
         DispatchQueue.global(qos: .userInitiated).async {
-            for sourcePath in sourcePaths {
+            DispatchQueue.main.async {
+                progress?(0, totalCount)
+            }
+
+            for (index, sourcePath) in sourcePaths.enumerated() {
                 let sourceName = URL(fileURLWithPath: sourcePath).lastPathComponent
                 let destinationURL = destinationDirectory.appendingPathComponent(sourceName, isDirectory: false)
 
                 switch runFileCommand(.copyFromAppDataContainer(deviceId, appBundleId: appBundleId, source: sourcePath, destination: destinationURL.path)) {
                 case .success:
+                    DispatchQueue.main.async {
+                        progress?(index + 1, totalCount)
+                    }
                     continue
                 case .failure(let error):
                     DispatchQueue.main.async {
