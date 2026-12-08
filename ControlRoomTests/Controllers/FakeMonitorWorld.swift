@@ -1,5 +1,5 @@
 //
-//  FakeWatchWorld.swift
+//  FakeMonitorWorld.swift
 //  ControlRoomTests
 //
 //  Created by Claude on 12/8/26.
@@ -11,7 +11,7 @@ import SwiftUI
 import XCTest
 
 /// Stands in for the devices and the clock: captures and timers happen only when a test says so.
-final class FakeWatchWorld {
+final class FakeMonitorWorld {
     var now = Date(timeIntervalSince1970: 0)
 
     private(set) var captures: [(id: String, destination: URL)] = []
@@ -19,7 +19,7 @@ final class FakeWatchWorld {
     private var completions: [(Result<Void, DeviceCtl.Error>) -> Void] = []
     private var finishedCount = 0
 
-    private(set) var recordingStarts: [WatchTarget] = []
+    private(set) var recordingStarts: [MonitorTarget] = []
     private(set) var recordingStops: [String] = []
     private var recordingOnStarted: [String: () -> Void] = [:]
     private var recordingOnFinished: [String: (Result<URL, DeviceCtl.Error>) -> Void] = [:]
@@ -34,8 +34,8 @@ final class FakeWatchWorld {
         recordingOnFinished.removeValue(forKey: id)?(result)
     }
 
-    var client: WatchClient {
-        WatchClient(
+    var client: MonitorClient {
+        MonitorClient(
             capture: { [unowned self] id, destination, completion in
                 captures.append((id, destination))
                 completions.append(completion)

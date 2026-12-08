@@ -12,8 +12,8 @@ import SwiftUI
 struct SplitLayoutView: View {
     @ObservedObject var controller: SimulatorsController
     @StateObject private var devicesController = DevicesController()
-    /// Captures the screens being watched. Lives here so watching carries on whatever the window is showing.
-    @StateObject private var watchController = WatchController()
+    /// Captures the screens being monitored. Lives here so monitoring carries on whatever the window is showing.
+    @StateObject private var monitorController = MonitorController()
     /// Short confirmations such as "Copied UDID".
     @StateObject private var toasts = ToastCenter()
 
@@ -65,12 +65,12 @@ struct SplitLayoutView: View {
                         Text("Select a device from the list.")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                case .watch:
-                    WatchView(watch: watchController)
+                case .monitor:
+                    MonitorView(monitor: monitorController)
                 }
             }
         }
-        .environmentObject(watchController)
+        .environmentObject(monitorController)
         .environmentObject(toasts)
         .overlay(alignment: .bottom) {
             ToastView(center: toasts)

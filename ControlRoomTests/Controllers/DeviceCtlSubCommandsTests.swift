@@ -9,6 +9,14 @@
 import XCTest
 
 final class DeviceCtlSubCommandsTests: XCTestCase {
+    func testListingAppsCanAskForTheirAppGroups() {
+        let command: DeviceCtl.Command = .listApps("DEVICE-ID", flags: [.jsonOutput("/tmp/apps.json"), .includeAllApps, .includeAppGroupIdentifiers])
+
+        XCTAssertEqual(
+            command.arguments,
+            ["devicectl", "device", "info", "apps", "--device", "DEVICE-ID", "--json-output", "/tmp/apps.json", "--include-all-apps", "--include-app-group-identifiers"]
+        )
+    }
 
     func testListDevicesWithJSONOutputFlag() throws {
         let command: DeviceCtl.Command = .list(.devices(), flags: [.jsonOutput("/tmp/out.json")])

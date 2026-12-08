@@ -1,5 +1,5 @@
 //
-//  WatchController.swift
+//  MonitorController.swift
 //  ControlRoom
 //
 //  Created by Claude on 12/8/26.
@@ -10,8 +10,8 @@ import AppKit
 import Foundation
 import ImageIO
 
-/// A screen that can be watched: a physical device or a booted simulator.
-struct WatchTarget: Identifiable, Hashable {
+/// A screen that can be monitored: a physical device or a booted simulator.
+struct MonitorTarget: Identifiable, Hashable {
     enum Kind: String {
         case device
         case simulator
@@ -30,7 +30,7 @@ struct WatchTarget: Identifiable, Hashable {
     let kind: Kind
 }
 
-extension WatchTarget {
+extension MonitorTarget {
     init(device: DeviceCtl.Device) {
         self.init(id: device.udid, name: device.name, kind: .device)
     }
@@ -40,8 +40,8 @@ extension WatchTarget {
     }
 }
 
-/// What watching needs from the outside world. The live version uses devicectl and real time; tests supply fakes.
-struct WatchClient {
+/// What monitoring needs from the outside world. The live version uses devicectl and real time; tests supply fakes.
+struct MonitorClient {
     /// Saves a picture of the target's screen to `destination`. The completion must be called on the main thread.
     var capture: (_ targetID: String, _ destination: URL, _ completion: @escaping (Result<Void, DeviceCtl.Error>) -> Void) -> Void
     /// Runs `work` on the main thread after `delay` seconds.
@@ -49,16 +49,16 @@ struct WatchClient {
     /// Starts recording the target's screen to a movie. `onStarted` is called once recording is under way,
     /// and `onFinished` exactly once when it ends: with the movie, with why there isn't one, or with a
     /// cancellation if it was stopped before it began. Both on the main thread.
-    var startRecording: (_ target: WatchTarget, _ onStarted: @escaping () -> Void, _ onFinished: @escaping (Result<URL, DeviceCtl.Error>) -> Void) -> Void
+    var startRecording: (_ target: MonitorTarget, _ onStarted: @escaping () -> Void, _ onFinished: @escaping (Result<URL, DeviceCtl.Error>) -> Void) -> Void
     /// Ends the recording of a target, which then reports through its `onFinished`.
     var stopRecording: (_ targetID: String) -> Void
 }
 
-extension WatchClient {
-    static let live: WatchClient = {
-        let recorders = WatchRecorders()
+extension MonitorClient {
+    static let live: MonitorClient = {
+        let recorders = MonitorRecorders()
 
-        return WatchClient(
+        return MonitorClient(
             capture: { targetID, destination, completion in
                 DeviceCtl.takeScreenshot(targetID, to: destination) { result in
                     DispatchQueue.main.async { completion(result.map { _ in () }) }
@@ -73,14 +73,14 @@ extension WatchClient {
     }()
 }
 
-/// Keeps a folder of up-to-date screen pictures, one per watched device or simulator.
+/// Keeps a folder of up-to-date screen pictures, one per monitored device or simulator.
 ///
-/// Each watched screen is captured again and again: a new capture starts `interval` seconds after
+/// Each monitored screen is captured again and again: a new capture starts `interval` seconds after
 /// the last one finished, so a slow device is never asked for two pictures at once. Every picture
 /// replaces the last one for that screen, under a name that doesn't change, so the folder always
-/// holds the latest frame of everything being watched and other tools can read it from there.
-final class WatchController: ObservableObject {
-    /// How recently a watched screen last sent a picture.
+/// holds the latest frame of everything being monitored and other tools can read it from there.
+final class MonitorController: ObservableObject {
+    /// How recently a monitored screen last sent a picture.
     enum Health: Equatable {
         /// A picture arrived within the last few seconds.
         case live
@@ -90,9 +90,9 @@ final class WatchController: ObservableObject {
         case disconnected
     }
 
-    /// What is known about one watched screen.
+    /// What is known about one monitored screen.
     struct Status {
-        /// When watching began, for judging a screen that has not sent a picture yet.
+        /// When monitoring began, for judging a screen that has not sent a picture yet.
         var startedDate: Date?
         /// Where the latest picture is, and when it was taken.
         var frameURL: URL?
@@ -103,7 +103,7 @@ final class WatchController: ObservableObject {
         var error: String?
     }
 
-    /// Where a screen recording started from the Watch view stands.
+    /// Where a screen recording started from the Monitor view stands.
     enum RecordingState: Equatable {
         /// Asked to record; waiting for it to get going.
         case starting
@@ -124,16 +124,16 @@ final class WatchController: ObservableObject {
     /// After a failed capture, wait at least this long before trying again.
     static let retryDelay: TimeInterval = 5
 
-    private static let folderKey = "CRWatch_Folder"
-    private static let intervalKey = "CRWatch_Interval"
+    private static let folderKey = "CRMonitor_Folder"
+    private static let intervalKey = "CRMonitor_Interval"
 
-    /// Everything being watched, in the order it was added.
-    @Published private(set) var targets: [WatchTarget] = []
-    @Published private(set) var statuses: [WatchTarget.ID: Status] = [:]
+    /// Everything being monitored, in the order it was added.
+    @Published private(set) var targets: [MonitorTarget] = []
+    @Published private(set) var statuses: [MonitorTarget.ID: Status] = [:]
     /// The screens being recorded. A screen that isn't here is not recording.
-    @Published private(set) var recordings: [WatchTarget.ID: RecordingState] = [:]
+    @Published private(set) var recordings: [MonitorTarget.ID: RecordingState] = [:]
     /// How the last recording of each screen ended.
-    @Published private(set) var recordingNotes: [WatchTarget.ID: RecordingNote] = [:]
+    @Published private(set) var recordingNotes: [MonitorTarget.ID: RecordingNote] = [:]
 
     /// Where the pictures are saved.
     @Published var folder: URL {
@@ -145,13 +145,13 @@ final class WatchController: ObservableObject {
         didSet { defaults.set(interval, forKey: Self.intervalKey) }
     }
 
-    private let client: WatchClient
+    private let client: MonitorClient
     private let defaults: UserDefaults
     private let now: () -> Date
-    /// Bumped when a screen stops being watched, so a capture still on its way for it is dropped.
-    private var generations: [WatchTarget.ID: Int] = [:]
+    /// Bumped when a screen stops being monitored, so a capture still on its way for it is dropped.
+    private var generations: [MonitorTarget.ID: Int] = [:]
 
-    init(client: WatchClient = .live, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+    init(client: MonitorClient = .live, defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.client = client
         self.defaults = defaults
         self.now = now
@@ -166,20 +166,20 @@ final class WatchController: ObservableObject {
         interval = storedInterval > 0 ? storedInterval : 2
     }
 
-    /// `Pictures/Control Room Watch` in the user's home folder.
+    /// `Pictures/Control Room Monitor` in the user's home folder.
     static var defaultFolder: URL {
         let pictures = FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask).first ?? FileManager.default.homeDirectoryForCurrentUser
-        return pictures.appendingPathComponent("Control Room Watch", isDirectory: true)
+        return pictures.appendingPathComponent("Control Room Monitor", isDirectory: true)
     }
 
-    // MARK: - Choosing what to watch
+    // MARK: - Choosing what to monitor
 
-    func isWatching(_ id: WatchTarget.ID) -> Bool {
+    func isMonitoring(_ id: MonitorTarget.ID) -> Bool {
         targets.contains { $0.id == id }
     }
 
-    func startWatching(_ target: WatchTarget) {
-        guard isWatching(target.id) == false else { return }
+    func startMonitoring(_ target: MonitorTarget) {
+        guard isMonitoring(target.id) == false else { return }
 
         targets.append(target)
         statuses[target.id] = Status(startedDate: now())
@@ -187,7 +187,7 @@ final class WatchController: ObservableObject {
         capture(target.id)
     }
 
-    func stopWatching(_ id: WatchTarget.ID) {
+    func stopMonitoring(_ id: MonitorTarget.ID) {
         // A recording in progress is ended and saved rather than left running unseen.
         stopRecording(id)
         recordingNotes[id] = nil
@@ -197,22 +197,22 @@ final class WatchController: ObservableObject {
         generations[id, default: 0] += 1
     }
 
-    func toggle(_ target: WatchTarget) {
-        if isWatching(target.id) {
-            stopWatching(target.id)
+    func toggle(_ target: MonitorTarget) {
+        if isMonitoring(target.id) {
+            stopMonitoring(target.id)
         } else {
-            startWatching(target)
+            startMonitoring(target)
         }
     }
 
     func stopAll() {
-        targets.map(\.id).forEach(stopWatching)
+        targets.map(\.id).forEach(stopMonitoring)
     }
 
     // MARK: - Recording
 
-    /// Starts recording a watched screen to a movie in the captures folder.
-    func startRecording(_ id: WatchTarget.ID) {
+    /// Starts recording a monitored screen to a movie in the captures folder.
+    func startRecording(_ id: MonitorTarget.ID) {
         guard recordings[id] == nil, let target = targets.first(where: { $0.id == id }) else { return }
 
         recordings[id] = .starting
@@ -227,8 +227,8 @@ final class WatchController: ObservableObject {
 
             self.recordings[id] = nil
 
-            // The note belongs on the tile; a screen that is no longer watched has none.
-            guard self.isWatching(id) else { return }
+            // The note belongs on the tile; a screen that is no longer monitored has none.
+            guard self.isMonitoring(id) else { return }
 
             switch result {
             case .success(let url):
@@ -243,7 +243,7 @@ final class WatchController: ObservableObject {
     }
 
     /// Ends a recording, or abandons one that hasn't begun yet. The movie is noted once it is saved.
-    func stopRecording(_ id: WatchTarget.ID) {
+    func stopRecording(_ id: MonitorTarget.ID) {
         switch recordings[id] {
         case .starting?, .recording?:
             recordings[id] = .stopping
@@ -253,7 +253,7 @@ final class WatchController: ObservableObject {
         }
     }
 
-    func toggleRecording(_ id: WatchTarget.ID) {
+    func toggleRecording(_ id: MonitorTarget.ID) {
         if recordings[id] == nil {
             startRecording(id)
         } else {
@@ -273,7 +273,7 @@ final class WatchController: ObservableObject {
         max(15, liveLimit(interval: interval) * 3)
     }
 
-    /// Judges a screen by the age of its latest picture, or by how long it has been watched if it has none yet.
+    /// Judges a screen by the age of its latest picture, or by how long it has been monitored if it has none yet.
     static func health(of status: Status, now: Date, interval: TimeInterval) -> Health {
         if let frameDate = status.frameDate, now.timeIntervalSince(frameDate) <= liveLimit(interval: interval) {
             return .live
@@ -288,14 +288,14 @@ final class WatchController: ObservableObject {
 
     /// The name of the file a target's pictures are saved under. It stays the same from one picture to
     /// the next, and the start of the UDID keeps two screens with the same name apart.
-    static func fileName(for target: WatchTarget) -> String {
+    static func fileName(for target: MonitorTarget) -> String {
         let unsafe = CharacterSet(charactersIn: "/:\\").union(.newlines).union(.controlCharacters)
         let name = target.name.components(separatedBy: unsafe).joined(separator: "-").trimmingCharacters(in: .whitespaces)
 
         return "\(name.isEmpty ? "Screen" : name) [\(target.id.prefix(8))].png"
     }
 
-    private func capture(_ id: WatchTarget.ID) {
+    private func capture(_ id: MonitorTarget.ID) {
         guard let target = targets.first(where: { $0.id == id }) else { return }
 
         let generation = generations[id]
@@ -316,7 +316,7 @@ final class WatchController: ObservableObject {
             guard let self else { return }
 
             guard self.generations[id] == generation else {
-                // No longer watched: throw the picture away.
+                // No longer monitored: throw the picture away.
                 try? FileManager.default.removeItem(at: incomingURL)
                 return
             }
@@ -342,7 +342,7 @@ final class WatchController: ObservableObject {
         }
     }
 
-    private func scheduleNextCapture(of id: WatchTarget.ID, generation: Int?, after delay: TimeInterval) {
+    private func scheduleNextCapture(of id: MonitorTarget.ID, generation: Int?, after delay: TimeInterval) {
         client.schedule(delay) { [weak self] in
             guard let self, self.generations[id] == generation else { return }
             self.capture(id)

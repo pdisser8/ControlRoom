@@ -46,6 +46,15 @@ enum DeviceCtl: CommandLineCommandExecuter {
         return executeJSONOutput(.listApps(deviceId, flags: flags), outputURL: outputURL)
     }
 
+    /// Lists the app groups that the device's apps belong to. This is asked for separately from
+    /// `listApplications`, so a devicectl that lacks the option only loses this list and not the apps.
+    static func listAppGroups(_ deviceId: String) -> AnyPublisher<[AppGroup], DeviceCtl.Error> {
+        let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("devicectl-app-groups-\(UUID().uuidString).json")
+        let flags: [Flag] = [.jsonOutput(outputURL.path), .includeAllApps, .includeAppGroupIdentifiers]
+        let apps: AnyPublisher<ApplicationsList, DeviceCtl.Error> = executeJSONOutput(.listApps(deviceId, flags: flags), outputURL: outputURL)
+        return apps.map { AppGroup.groups(from: $0.apps) }.eraseToAnyPublisher()
+    }
+
     static func deviceInfo(_ deviceId: String, completion: ((Result<Data, CommandLineError>) -> Void)? = nil) {
         run(.deviceInfo(deviceId), completion: completion)
     }

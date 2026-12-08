@@ -315,6 +315,7 @@ extension DeviceCtl {
         case verbose
         case jsonOutput(String)
         case includeAllApps
+        case includeAppGroupIdentifiers
         case noRecurse
 
         var arguments: [String] {
@@ -327,6 +328,8 @@ extension DeviceCtl {
                 return ["--json-output", path]
             case .includeAllApps:
                 return ["--include-all-apps"]
+            case .includeAppGroupIdentifiers:
+                return ["--include-app-group-identifiers"]
             case .noRecurse:
                 return ["--no-recurse"]
             }

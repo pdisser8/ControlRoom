@@ -1,5 +1,5 @@
 //
-//  WatchRecorders.swift
+//  MonitorRecorders.swift
 //  ControlRoom
 //
 //  Created by Claude on 12/8/26.
@@ -25,7 +25,7 @@ final class SimulatorScreenRecorder {
     /// one, or with a cancellation if it was stopped before it got going.
     func start(simulatorID: String, to url: URL, onStarted: @escaping () -> Void, onFinished: @escaping (Result<URL, CommandLineError>) -> Void) {
         let settings = CaptureController().settings
-        let temporaryURL = FileManager.default.temporaryDirectory.appendingPathComponent("ControlRoom-watch-\(UUID().uuidString).mp4")
+        let temporaryURL = FileManager.default.temporaryDirectory.appendingPathComponent("ControlRoom-monitor-\(UUID().uuidString).mp4")
         let process = SimCtl.startVideo(simulatorID, to: temporaryURL.path, type: .h264, display: settings.display, with: settings.mask)
 
         self.process = process
@@ -92,22 +92,22 @@ final class SimulatorScreenRecorder {
     }
 }
 
-/// Runs the screen recordings started from the Watch view: at most one per watched screen, of either kind.
+/// Runs the screen recordings started from the Monitor view: at most one per monitored screen, of either kind.
 ///
 /// Devices are recorded the way the Controls tab does it, and simulators with simctl. Both save plain
 /// movies named after the screen, so several recordings made at once can be told apart.
-final class WatchRecorders {
+final class MonitorRecorders {
     private let saveFolder: () -> URL
-    private var deviceRecorders: [WatchTarget.ID: DeviceScreenRecorder] = [:]
-    private var simulatorRecorders: [WatchTarget.ID: SimulatorScreenRecorder] = [:]
+    private var deviceRecorders: [MonitorTarget.ID: DeviceScreenRecorder] = [:]
+    private var simulatorRecorders: [MonitorTarget.ID: SimulatorScreenRecorder] = [:]
 
     /// `saveFolder` is asked where to put each new recording. By default that is the folder the other captures use.
     init(saveFolder: @escaping () -> URL = { CaptureController().settings.saveURL.url }) {
         self.saveFolder = saveFolder
     }
 
-    /// Starts recording a watched screen. Both callbacks arrive on the main thread; `onFinished` exactly once.
-    func start(_ target: WatchTarget, onStarted: @escaping () -> Void, onFinished: @escaping (Result<URL, DeviceCtl.Error>) -> Void) {
+    /// Starts recording a monitored screen. Both callbacks arrive on the main thread; `onFinished` exactly once.
+    func start(_ target: MonitorTarget, onStarted: @escaping () -> Void, onFinished: @escaping (Result<URL, DeviceCtl.Error>) -> Void) {
         let folder = saveFolder()
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
@@ -134,14 +134,14 @@ final class WatchRecorders {
     }
 
     /// Ends the recording of a screen, if there is one. Its `onFinished` then reports the movie.
-    func stop(_ id: WatchTarget.ID) {
+    func stop(_ id: MonitorTarget.ID) {
         deviceRecorders[id]?.stop()
         simulatorRecorders[id]?.stop()
     }
 
     /// The name a recording is saved under, e.g. `ControlRoom-Test iPad-2026-12-08-14-05-09.mov`.
     /// Devices are recorded as QuickTime movies and simulators as MPEG-4.
-    static func fileName(for target: WatchTarget, at date: Date) -> String {
+    static func fileName(for target: MonitorTarget, at date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "y-MM-dd-HH-mm-ss"

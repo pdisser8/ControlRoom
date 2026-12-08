@@ -12,7 +12,7 @@
 
 Control Room is a macOS app that lets you control the simulators for iOS, tvOS, and watchOS – their UI appearance, status bar configuration, and more. It wraps Apple’s own **simctl** command-line tool, so you’ll need Xcode installed.
 
-It can also control real devices paired with your Mac, by wrapping Apple’s **devicectl** tool, and its Watch tab shows the screens of several devices and simulators side by side.
+It can also control real devices paired with your Mac, by wrapping Apple’s **devicectl** tool, and its Monitor tab shows the screens of several devices and simulators side by side.
 
 You’ll need Xcode 14.0 or later to build and use Control Room on your Mac. The device features need Xcode 15 or later, which is where devicectl first shipped; they have been tested with Xcode 27.2 and an iPad on iPadOS 27.2, so an older devicectl may be missing some of the commands used here.
 
@@ -56,7 +56,7 @@ A few things to know about the simulator view:
 Choose **Devices** at the top of the sidebar to list the devices that devicectl knows about. Selecting one gives you these tabs:
 
 - **System**: the device’s name, model, OS version and device ID, and whether it is booted, paired, and connected by cable or over the network. Double-click any of them to copy it. From here you can also open the device in Device Hub, reboot it, open a URL or a saved deep link, install an `.ipa` or `.app`, and pair or unpair it.
-- **App**: choose an installed app, then launch, terminate, restart or uninstall it, or open a URL in Safari or in that app. The Files section of this tab is a Finder-style browser for the app’s data container, an app group container, or the device’s crash logs. Upload with the button or by dragging files in, download to your Mac, and delete if afcclient is installed. Crash logs are read-only.
+- **App**: choose an installed app, then launch, terminate, restart or uninstall it, or open a URL in Safari or in that app. The Files section of this tab is a Finder-style browser for the app’s data container, an app group container, or the device’s crash logs. App groups are offered in a menu when devicectl can report them; otherwise you type the identifier. Upload with the button or by dragging files in, download to your Mac, and delete if afcclient is installed. Crash logs are read-only.
 - **Controls**: take a screenshot, record the screen, switch between light and dark, change the orientation, and send the clipboard in either direction.
 - **Location**: simulate a location you pick on the map until you stop it.
 - **Processes**: see what is running, filter the list, and quit or force quit a process.
@@ -69,15 +69,15 @@ Some things worth knowing:
 - **Location** can only set latitude and longitude, because that is all devicectl offers. Control Room sends the position again every second, moved by about 10 cm, so that apps keep seeing a current GPS fix. Accuracy, altitude, speed and heading can’t be set.
 - **Deleting files** goes through afcclient because devicectl has no way to delete a single item. The closest thing it has erases the app’s whole data container.
 - **Status bar overrides, Face ID and the other simulator-only settings** are not available for devices, because devicectl does not offer them.
-- All of this has only been used with an iPad connected by cable. Devices reached over the network are untested.
+- All of this has only been used with an iPad, connected by cable. It has not been tried on an iPhone, Apple TV, Apple Watch or Vision Pro, and devicectl may offer fewer or different capabilities there. Devices reached over the network are untested too.
 
 
-## Watch
+## Monitor
 
-Choose **Watch** at the top of the sidebar to see a thumbnail for every device and simulator you are watching.
+Choose **Monitor** at the top of the sidebar to see a thumbnail for every device and simulator you are monitoring.
 
-- Start watching from the Watch sidebar, from the right-click menu in the Simulators or Devices list, or from the System tab.
-- Each screen is captured again every 1 to 30 seconds (2 by default). The latest frame of each screen is kept as one file in a folder you choose, which is `Pictures/Control Room Watch` to begin with.
+- Start monitoring from the Monitor sidebar, from the right-click menu in the Simulators or Devices list, or from the System tab.
+- Each screen is captured again every 1 to 30 seconds (2 by default). The latest frame of each screen is kept as one file in a folder you choose, which is `Pictures/Control Room Monitor` to begin with.
 - The dot on each tile is green while the picture is current, yellow when it is getting old, and red over a black screen once the device has stopped answering.
 - Double-click a tile to open that device in Device Hub.
 - Each tile has a record button, which saves a movie of that screen alongside your other captures.

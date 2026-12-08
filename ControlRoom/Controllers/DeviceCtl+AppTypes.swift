@@ -38,6 +38,8 @@ extension DeviceCtl {
         let builtByDeveloper: Bool
         let defaultApp: Bool
         let removable: Bool
+        /// The app groups the app belongs to. Only present when devicectl was asked for them.
+        let appGroupIdentifiers: [String]?
 
         // Computed property to convert to ApplicationType
         var type: ApplicationType {
@@ -53,6 +55,34 @@ extension DeviceCtl {
             case builtByDeveloper
             case defaultApp
             case removable
+            case appGroupIdentifiers
+        }
+    }
+
+    /// An app group on a device, and the apps that share it.
+    struct AppGroup: Identifiable, Equatable {
+        let identifier: String
+        /// The names of the apps that belong to the group, in alphabetical order.
+        let appNames: [String]
+        /// The bundle identifiers of those apps.
+        let bundleIdentifiers: [String]
+
+        var id: String { identifier }
+
+        /// Every group the given apps belong to, each listed once, in alphabetical order.
+        static func groups(from apps: [AppInfo]) -> [AppGroup] {
+            var members: [String: [AppInfo]] = [:]
+
+            for app in apps {
+                for identifier in app.appGroupIdentifiers ?? [] {
+                    members[identifier, default: []].append(app)
+                }
+            }
+
+            return members.keys.sorted().map { identifier in
+                let sharing = (members[identifier] ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                return AppGroup(identifier: identifier, appNames: sharing.map(\.name), bundleIdentifiers: sharing.map(\.bundleIdentifier))
+            }
         }
     }
 

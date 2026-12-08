@@ -21,7 +21,7 @@ struct SystemView: View {
 
     @EnvironmentObject var preferences: Preferences
     @EnvironmentObject var deepLinks: DeepLinksController
-    @EnvironmentObject var watch: WatchController
+    @EnvironmentObject var monitor: MonitorController
 
     @AppStorage("CRApps_LastOpenURL") private var lastOpenURL = ""
     @AppStorage("CRApps_LastCertificateFilePath") private var lastCertificateFilePath = ""
@@ -177,11 +177,11 @@ struct SystemView: View {
                         Button("Shutdown", action: shutdownDevice)
                     }
 
-                    Button(watch.isWatching(simulator.udid) ? "Stop Watching" : "Start Watching") {
-                        watch.toggle(WatchTarget(simulator: simulator))
+                    Button(monitor.isMonitoring(simulator.udid) ? "Stop Monitoring" : "Start Monitoring") {
+                        monitor.toggle(MonitorTarget(simulator: simulator))
                     }
-                    .disabled(isBooted == false && watch.isWatching(simulator.udid) == false)
-                    .help("Keep an up-to-date picture of this simulator’s screen in the Watch tab")
+                    .disabled(isBooted == false && monitor.isMonitoring(simulator.udid) == false)
+                    .help("Keep an up-to-date picture of this simulator’s screen in the Monitor tab")
                 }
             }
 
@@ -346,7 +346,7 @@ struct SystemView_Previews: PreviewProvider {
 		SystemView(simulator: .example, captureController: CaptureController())
 			.environmentObject(preferences)
 			.environmentObject(DeepLinksController())
-			.environmentObject(WatchController())
+			.environmentObject(MonitorController())
 			.environmentObject(ToastCenter())
     }
 }

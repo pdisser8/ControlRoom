@@ -1,5 +1,5 @@
 //
-//  WatchView.swift
+//  MonitorView.swift
 //  ControlRoom
 //
 //  Created by Claude on 12/8/26.
@@ -9,9 +9,9 @@
 import AppKit
 import SwiftUI
 
-/// A wall of live thumbnails, one for each device or simulator being watched.
-struct WatchView: View {
-    @ObservedObject var watch: WatchController
+/// A wall of live thumbnails, one for each device or simulator being monitored.
+struct MonitorView: View {
+    @ObservedObject var monitor: MonitorController
 
     private let columns = [GridItem(.adaptive(minimum: 220, maximum: 420), spacing: 16)]
 
@@ -19,20 +19,20 @@ struct WatchView: View {
         VStack(alignment: .leading, spacing: 12) {
             header
 
-            if watch.targets.isEmpty {
+            if monitor.targets.isEmpty {
                 emptyState
             } else {
                 ScrollView {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                        ForEach(watch.targets) { target in
-                            WatchTile(
+                        ForEach(monitor.targets) { target in
+                            MonitorTile(
                                 target: target,
-                                status: watch.statuses[target.id] ?? .init(),
-                                interval: watch.interval,
-                                recording: watch.recordings[target.id],
-                                recordingNote: watch.recordingNotes[target.id],
-                                toggleRecording: { watch.toggleRecording(target.id) },
-                                stop: { watch.stopWatching(target.id) }
+                                status: monitor.statuses[target.id] ?? .init(),
+                                interval: monitor.interval,
+                                recording: monitor.recordings[target.id],
+                                recordingNote: monitor.recordingNotes[target.id],
+                                toggleRecording: { monitor.toggleRecording(target.id) },
+                                stop: { monitor.stopMonitoring(target.id) }
                             )
                         }
                     }
@@ -42,7 +42,7 @@ struct WatchView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .navigationSubtitle(watch.targets.isEmpty ? "Watch" : "Watching \(watch.targets.count)")
+        .navigationSubtitle(monitor.targets.isEmpty ? "Monitor" : "Monitoring \(monitor.targets.count)")
     }
 
     private var header: some View {
@@ -51,19 +51,19 @@ struct WatchView: View {
                 Text("Frames are saved to:")
                     .foregroundColor(.secondary)
 
-                Text(watch.folder.path)
+                Text(monitor.folder.path)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
-                    .help(watch.folder.path)
+                    .help(monitor.folder.path)
 
                 Button("Choose…", action: chooseFolder)
                 Button("Show in Finder", action: showFolder)
             }
 
             HStack(spacing: 8) {
-                Picker("Refresh every:", selection: $watch.interval) {
-                    ForEach(WatchController.intervals, id: \.self) { seconds in
+                Picker("Refresh every:", selection: $monitor.interval) {
+                    ForEach(MonitorController.intervals, id: \.self) { seconds in
                         Text(seconds == 1 ? "1 second" : "\(Int(seconds)) seconds").tag(seconds)
                     }
                 }
@@ -72,8 +72,8 @@ struct WatchView: View {
 
                 Spacer()
 
-                Button("Stop All", action: watch.stopAll)
-                    .disabled(watch.targets.isEmpty)
+                Button("Stop All", action: monitor.stopAll)
+                    .disabled(monitor.targets.isEmpty)
             }
         }
     }
@@ -83,9 +83,9 @@ struct WatchView: View {
             Image(systemName: "eye")
                 .font(.largeTitle)
                 .foregroundColor(.secondary)
-            Text("Nothing is being watched")
+            Text("Nothing is being monitored")
                 .font(.title3)
-            Text("Click the eye next to a device or booted simulator in the list, or right-click one under Simulators or Devices and choose Start Watching.")
+            Text("Click the eye next to a device or booted simulator in the list, or right-click one under Simulators or Devices and choose Start Monitoring.")
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 420)
@@ -100,35 +100,35 @@ struct WatchView: View {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Save Frames Here"
-        panel.directoryURL = watch.folder
+        panel.directoryURL = monitor.folder
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        watch.folder = url
+        monitor.folder = url
     }
 
     private func showFolder() {
-        try? FileManager.default.createDirectory(at: watch.folder, withIntermediateDirectories: true)
-        NSWorkspace.shared.activateFileViewerSelecting([watch.folder])
+        try? FileManager.default.createDirectory(at: monitor.folder, withIntermediateDirectories: true)
+        NSWorkspace.shared.activateFileViewerSelecting([monitor.folder])
     }
 }
 
-/// One watched screen: its latest picture, its name and a dot that says how fresh the picture is.
-struct WatchTile: View {
-    let target: WatchTarget
-    let status: WatchController.Status
+/// One monitored screen: its latest picture, its name and a dot that says how fresh the picture is.
+struct MonitorTile: View {
+    let target: MonitorTarget
+    let status: MonitorController.Status
     /// How often pictures are taken, which decides how old one may be before the dot changes.
     let interval: TimeInterval
     /// Where a recording of this screen stands, or nil when it isn't being recorded.
-    var recording: WatchController.RecordingState?
+    var recording: MonitorController.RecordingState?
     /// How the last recording of this screen ended.
-    var recordingNote: WatchController.RecordingNote?
+    var recordingNote: MonitorController.RecordingNote?
     var toggleRecording: () -> Void = {}
     let stop: () -> Void
 
     var body: some View {
         // Checked once a second, but nothing on screen changes until the picture crosses an age limit.
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            let health = WatchController.health(of: status, now: context.date, interval: interval)
+            let health = MonitorController.health(of: status, now: context.date, interval: interval)
 
             VStack(alignment: .leading, spacing: 6) {
                 screen(health)
@@ -189,7 +189,7 @@ struct WatchTile: View {
 
             Divider()
 
-            Button("Stop Watching", action: stop)
+            Button("Stop Monitoring", action: stop)
         }
     }
 
@@ -230,7 +230,7 @@ struct WatchTile: View {
     }
 
     @ViewBuilder
-    private func screen(_ health: WatchController.Health) -> some View {
+    private func screen(_ health: MonitorController.Health) -> some View {
         if health == .disconnected {
             // A screen that has gone away shows black rather than an old picture that looks current.
             RoundedRectangle(cornerRadius: 8)
@@ -259,7 +259,7 @@ struct WatchTile: View {
         }
     }
 
-    static func color(for health: WatchController.Health) -> Color {
+    static func color(for health: MonitorController.Health) -> Color {
         switch health {
         case .live: return .green
         case .stale: return .yellow
@@ -267,7 +267,7 @@ struct WatchTile: View {
         }
     }
 
-    static func summary(for health: WatchController.Health) -> String {
+    static func summary(for health: MonitorController.Health) -> String {
         switch health {
         case .live: return "Live"
         case .stale: return "Not updated recently"
@@ -276,7 +276,7 @@ struct WatchTile: View {
     }
 
     /// The tooltip on a tile's name: what the dot means, and why the last capture failed if it did.
-    static func explanation(for health: WatchController.Health, error: String?) -> String {
+    static func explanation(for health: MonitorController.Health, error: String?) -> String {
         let reason = error.map { " Last error: \($0)" } ?? ""
 
         switch health {
@@ -290,9 +290,9 @@ struct WatchTile: View {
     }
 }
 
-/// The sidebar in Watch mode: everything that can be watched, each with an eye to switch it on or off.
-struct WatchSidebarView: View {
-    @ObservedObject var watch: WatchController
+/// The sidebar in Monitor mode: everything that can be monitored, each with an eye to switch it on or off.
+struct MonitorSidebarView: View {
+    @ObservedObject var monitor: MonitorController
     let devices: [DeviceCtl.Device]
     let simulators: [Simulator]
 
@@ -304,7 +304,7 @@ struct WatchSidebarView: View {
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(devices) { device in
-                        row(for: WatchTarget(device: device), symbol: device.symbolName)
+                        row(for: MonitorTarget(device: device), symbol: device.symbolName)
                     }
                 }
             }
@@ -315,7 +315,7 @@ struct WatchSidebarView: View {
                         .foregroundColor(.secondary)
                 } else {
                     ForEach(simulators) { simulator in
-                        row(for: WatchTarget(simulator: simulator), symbol: "rectangle.portrait")
+                        row(for: MonitorTarget(simulator: simulator), symbol: "rectangle.portrait")
                     }
                 }
             }
@@ -323,8 +323,8 @@ struct WatchSidebarView: View {
         .listStyle(.sidebar)
     }
 
-    private func row(for target: WatchTarget, symbol: String) -> some View {
-        let isWatching = watch.isWatching(target.id)
+    private func row(for target: MonitorTarget, symbol: String) -> some View {
+        let isMonitoring = monitor.isMonitoring(target.id)
 
         return HStack(spacing: 8) {
             Image(systemName: symbol)
@@ -338,17 +338,17 @@ struct WatchSidebarView: View {
             Spacer()
 
             Button {
-                watch.toggle(target)
+                monitor.toggle(target)
             } label: {
-                Image(systemName: isWatching ? "eye.fill" : "eye")
-                    .foregroundColor(isWatching ? .accentColor : .secondary)
+                Image(systemName: isMonitoring ? "eye.fill" : "eye")
+                    .foregroundColor(isMonitoring ? .accentColor : .secondary)
             }
             .buttonStyle(.borderless)
-            .help(isWatching ? "Stop watching" : "Start watching")
+            .help(isMonitoring ? "Stop monitoring" : "Start monitoring")
         }
         .padding(.vertical, 2)
         .contextMenu {
-            Button(isWatching ? "Stop Watching" : "Start Watching") { watch.toggle(target) }
+            Button(isMonitoring ? "Stop Monitoring" : "Start Monitoring") { monitor.toggle(target) }
 
             if DeviceHub.isAvailable {
                 Button("Open in Device Hub") { DeviceHub.open(deviceID: target.id) }
@@ -358,9 +358,9 @@ struct WatchSidebarView: View {
 }
 
 #if DEBUG
-struct WatchView_Previews: PreviewProvider {
+struct MonitorView_Previews: PreviewProvider {
     static var previews: some View {
-        WatchView(watch: WatchController())
+        MonitorView(monitor: MonitorController())
             .frame(width: 800, height: 500)
     }
 }

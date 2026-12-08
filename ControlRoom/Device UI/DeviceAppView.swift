@@ -29,8 +29,13 @@ struct DeviceAppView: View {
     @StateObject private var fileBrowser = DeviceFileBrowser()
     /// Which files the browser shows: the selected app's data, an app group's shared container, or the device's crash logs.
     @State private var fileLocation = FileLocation.appData
-    /// The app group last browsed, e.g. `group.com.example.shared`. devicectl doesn't say which groups an app belongs to.
+    /// The app group last browsed, e.g. `group.com.example.shared`.
     @AppStorage("CRDevice_AppGroupID") private var appGroupID = ""
+    /// The app groups devicectl reports for this device's apps. Empty until loaded, or if it can't list them.
+    @State private var appGroups: [DeviceCtl.AppGroup] = []
+    @State private var appGroupsCancellable: AnyCancellable?
+    /// True while an app group identifier is being typed in instead of picked from `appGroups`.
+    @State private var isTypingAppGroup = false
 
     let device: DeviceCtl.Device
 
@@ -92,10 +97,19 @@ struct DeviceAppView: View {
         }
         .onChange(of: lastBundleID) { _ in
             loadCurrentAppIcon()
+            chooseAppGroup()
             syncFileBrowser()
         }
         .onChange(of: fileLocation) { _ in
+            chooseAppGroup()
             syncFileBrowser()
+        }
+        .onChange(of: appGroupID) { newValue in
+            // A group picked from the list opens straight away. A typed one waits for Return or the Open button.
+            if appGroups.contains(where: { $0.identifier == newValue }) { syncFileBrowser() }
+        }
+        .onChange(of: isTypingAppGroup) { isTyping in
+            if isTyping == false { syncFileBrowser() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .deviceAppInstallDidFinish)) { notification in
             guard let installedDeviceID = notification.object as? String, installedDeviceID == device.udid else { return }
@@ -200,13 +214,7 @@ struct DeviceAppView: View {
                     .fixedSize()
 
                     if fileLocation == .appGroup {
-                        TextField("App group:", text: $appGroupID, prompt: Text("group.com.example.shared"))
-                            .textFieldStyle(.roundedBorder)
-                            .frame(maxWidth: 320)
-                            .onSubmit(syncFileBrowser)
-
-                        Button("Open", action: syncFileBrowser)
-                            .disabled(appGroupID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        DeviceAppGroupPicker(groups: appGroups, groupID: $appGroupID, isTyping: $isTypingAppGroup, open: syncFileBrowser)
                     }
                 }
 
@@ -332,6 +340,31 @@ extension DeviceAppView {
                 self.loadCurrentAppIcon()
                 self.syncFileBrowser()
             })
+
+        loadAppGroups()
+    }
+
+    /// Asks the device which app groups its apps belong to. Without an answer the identifier has to be typed in.
+    private func loadAppGroups() {
+        appGroupsCancellable = DeviceCtl.listAppGroups(device.udid)
+            .replaceError(with: [])
+            .receive(on: DispatchQueue.main)
+            .sink { groups in
+                self.appGroups = groups
+                self.chooseAppGroup()
+            }
+    }
+
+    /// Picks the app group to browse once the list is known, or when the selected app or location changes.
+    private func chooseAppGroup() {
+        guard fileLocation == .appGroup else { return }
+
+        let current = appGroupID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let preferred = DeviceAppGroupPicker.preferredGroupID(current: current, isTyping: isTypingAppGroup, selectedBundleID: lastBundleID, groups: appGroups)
+
+        if preferred != appGroupID {
+            appGroupID = preferred
+        }
     }
 
     private func loadCurrentAppIcon() {

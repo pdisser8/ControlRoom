@@ -45,7 +45,7 @@ struct ControlView_Previews: PreviewProvider {
                     applications: [])
             .environmentObject(Preferences())
             .environmentObject(DeepLinksController())
-            .environmentObject(WatchController())
+            .environmentObject(MonitorController())
             .environmentObject(ToastCenter())
     }
 }
