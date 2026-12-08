@@ -53,6 +53,11 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
                 "hardwareProperties": { "udid": "3333-4444", "platform": "tvos" },
                 "deviceProperties": { "name": "Apple TV", "osVersionNumber": "17.1" },
                 "connectionProperties": { "pairingState": "paired", "tunnelState": "unavailable", "transportType": "wifi" }
+              },
+              {
+                "hardwareProperties": { "udid": "5555-6666", "platform": "ios" },
+                "deviceProperties": { "name": "New iPad" },
+                "connectionProperties": { "pairingState": "unpaired", "tunnelState": "unavailable" }
               }
             ]
           }
@@ -62,12 +67,18 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
         let data = Data(json.utf8)
         let decoded = try JSONDecoder().decode(DeviceCtl.DeviceList.self, from: data)
 
-        XCTAssertEqual(decoded.devices.count, 2)
+        XCTAssertEqual(decoded.devices.count, 3)
         XCTAssertEqual(decoded.devices[0].name, "John's iPhone")
         XCTAssertEqual(decoded.devices[0].platform, .iOS)
         XCTAssertEqual(decoded.devices[0].connectionState, .connected)
         XCTAssertEqual(decoded.devices[1].platform, .tvOS)
-        XCTAssertEqual(decoded.devices[1].connectionState, .disconnected)
+        // Paired but not reachable right now is its own state, shown as "Paired" in the device list.
+        XCTAssertEqual(decoded.devices[1].connectionState, .paired)
+        XCTAssertEqual(decoded.devices[1].isPaired, true)
+        XCTAssertEqual(decoded.devices[1].isConnected, false)
+        // Only a device that isn't paired at all counts as disconnected.
+        XCTAssertEqual(decoded.devices[2].connectionState, .disconnected)
+        XCTAssertEqual(decoded.devices[2].isPaired, false)
     }
 
       func testOpenURLForAppUnwrapsWrappedDeepLinkTarget() throws {
