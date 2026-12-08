@@ -24,19 +24,8 @@ struct DeviceSidebarView: View {
         }
     }
 
-    private var platformIconName: String {
-        switch device.platform {
-        case .iOS?: return "iphone"
-        case .tvOS?: return "appletv"
-        case .watchOS?: return "applewatch"
-        case .visionOS?: return "arkit"
-        case .macOS?: return "laptopcomputer"
-        default: return "questionmark.circle"
-        }
-    }
-
     private var subtitle: String {
-        let versionText = device.osVersion.map { "iOS \($0)" }
+        let versionText = device.osDescription
         let connectionText = connectionStateDescription
         return [versionText, connectionText].compactMap { $0 }.joined(separator: " • ")
     }
@@ -61,7 +50,7 @@ struct DeviceSidebarView: View {
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
 
-            Image(systemName: platformIconName)
+            Image(systemName: device.symbolName)
                 .foregroundColor(.secondary)
                 .frame(width: 18)
 

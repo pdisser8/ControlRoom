@@ -22,21 +22,13 @@ struct DeviceAppView: View {
     @State private var applications: [Application] = []
     @State private var allApplications: [Application] = []
     @State private var appsCancellable: AnyCancellable?
-    @State private var filesCancellable: AnyCancellable?
     @State private var cancellables = Set<AnyCancellable>()
-    @State private var appFiles: [DeviceCtl.AppFile] = []
-    @State private var directoryEntriesByPath: [String: [ExplorerEntry]] = [:]
-    @State private var currentDirectory = ""
-    @State private var selectedFilePaths = Set<String>()
-    @State private var explorerMessage = ""
     @State private var currentAppIcon: NSImage?
-    @State private var isLoadingFiles = false
-    @State private var canDisplayFiles = false
-    @State private var isPerformingFileOperation = false
-    @State private var fileOperationCompletedCount = 0
-    @State private var fileOperationTotalCount = 0
-    @State private var fileOperationVerb = ""
-    @State private var shouldShowDeleteFilesConfirmation = false
+    @StateObject private var fileBrowser = DeviceFileBrowser()
+    /// Which files the browser shows: the selected app's data, an app group's shared container, or the device's crash logs.
+    @State private var fileLocation = FileLocation.appData
+    /// The app group last browsed, e.g. `group.com.example.shared`. devicectl doesn't say which groups an app belongs to.
+    @AppStorage("CRDevice_AppGroupID") private var appGroupID = ""
 
     let device: DeviceCtl.Device
 
@@ -64,38 +56,6 @@ struct DeviceAppView: View {
         currentApplication.type == .user || currentApplication.isFilesApp
     }
 
-    private var uploadDestinationPath: String? {
-        if currentDirectory.isNotEmpty {
-            return currentDirectory
-        }
-
-        if appFiles.contains(where: { $0.relativePath == "Documents" && $0.isDirectory }) {
-            return "Documents"
-        }
-
-        return nil
-    }
-
-    private var fileOperationsDisabledReason: String {
-        "Can’t read this app’s data container. Is this a development build or the Files app?"
-    }
-
-    private var shouldShowFileExplorer: Bool {
-        isApplicationSelected && supportsFileOperations && canDisplayFiles
-    }
-
-    private var explorerEntries: [ExplorerEntry] {
-        directoryEntriesByPath[currentDirectory] ?? []
-    }
-
-    private var selectedExplorerEntries: [ExplorerEntry] {
-        explorerEntries.filter { selectedFilePaths.contains($0.id) }
-    }
-
-    private var displayedDirectory: String {
-        currentDirectory.isEmpty ? "/" : "/" + currentDirectory
-    }
-
     /// The current permission option the user has selected to grant, reset, or revoke.
     @State private var resetPermission: SimCtl.Privacy.Permission = .all
 
@@ -107,16 +67,20 @@ struct DeviceAppView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                applicationSection
-                filesSection
+        GeometryReader { proxy in
+            // The files section stretches to fill a tall window. In a window too short to fit
+            // everything, the content keeps its minimum height and the tab scrolls instead of clipping.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    applicationSection
+                    filesSection
+                }
+                .padding()
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
         }
-        .tabItem() {
-            Text("App")
+        .tabItem {
+            Label("App", systemImage: "app")
         }
         .onAppear() {
             loadApplications()
@@ -125,10 +89,11 @@ struct DeviceAppView: View {
             loadApplications()
         }
         .onChange(of: lastBundleID) { _ in
-            currentDirectory = ""
-            selectedFilePaths.removeAll()
             loadCurrentAppIcon()
-            refreshFiles()
+            syncFileBrowser()
+        }
+        .onChange(of: fileLocation) { _ in
+            syncFileBrowser()
         }
         .onReceive(NotificationCenter.default.publisher(for: .deviceAppInstallDidFinish)) { notification in
             guard let installedDeviceID = notification.object as? String, installedDeviceID == device.udid else { return }
@@ -142,13 +107,6 @@ struct DeviceAppView: View {
                   primaryButton: .destructive(Text("Delete the app"), action: uninstallApp),
                   secondaryButton: .default(Text("Cancel")))
         }
-        .alert("Delete selected items?", isPresented: $shouldShowDeleteFilesConfirmation) {
-            Button("Delete", role: .destructive, action: deleteSelectedFiles)
-            Button("Cancel", role: .cancel) { }
-        } message: {
-            Text(selectedExplorerEntries.map(\.name).joined(separator: ", "))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var applicationSection: some View {
@@ -229,119 +187,34 @@ struct DeviceAppView: View {
 
     private var filesSection: some View {
         GroupBox {
-            VStack(alignment: .leading, spacing: 12) {
-                if shouldShowFileExplorer {
-                    filesToolbarRow
-
-                    if explorerMessage.isNotEmpty {
-                        Text(explorerMessage)
-                            .foregroundColor(.secondary)
-                            .font(.caption)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Picker("Show:", selection: $fileLocation) {
+                        ForEach(FileLocation.allCases) { location in
+                            Text(location.title).tag(location)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
 
-                    if isPerformingFileOperation, fileOperationTotalCount > 0 {
-                        fileOperationProgressView
+                    if fileLocation == .appGroup {
+                        TextField("App group:", text: $appGroupID, prompt: Text("group.com.example.shared"))
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 320)
+                            .onSubmit(syncFileBrowser)
+
+                        Button("Open", action: syncFileBrowser)
+                            .disabled(appGroupID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-
-                    filesContentView
-                } else {
-                    filesUnavailableView
                 }
+
+                DeviceFileBrowserView(browser: fileBrowser)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         } label: {
             Label("Files", systemImage: "folder")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var filesToolbarRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Current folder:")
-                    .foregroundColor(.secondary)
-                Text(displayedDirectory)
-                    .textSelection(.enabled)
-            }
-            HStack {
-                Button("Go Up One Level", action: navigateUp)
-                    .disabled(currentDirectory.isEmpty || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations)
-                Button("Refresh Files", action: refreshFiles)
-                    .disabled(!isApplicationSelected || isLoadingFiles || isPerformingFileOperation)
-            }
-            HStack {
-                Button("Add File to iPad", action: uploadFiles)
-                    .disabled(!isApplicationSelected || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations || uploadDestinationPath == nil)
-                Button("Add File to Mac", action: downloadSelectedFiles)
-                    .disabled(selectedExplorerEntries.isEmpty || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations)
-                Button("Delete", role: .destructive, action: confirmDeleteFiles)
-                    .disabled(selectedExplorerEntries.isEmpty || isLoadingFiles || isPerformingFileOperation || !supportsFileOperations)
-            }
-        }
-    }
-
-    private var fileOperationProgressView: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ProgressView(value: Double(fileOperationCompletedCount), total: Double(fileOperationTotalCount))
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text("\(fileOperationVerb) \(fileOperationCompletedCount) of \(fileOperationTotalCount) item\(fileOperationTotalCount == 1 ? "" : "s")…")
-                .foregroundColor(.secondary)
-                .font(.caption)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder
-    private var filesContentView: some View {
-        if shouldShowFileExplorer {
-            Table(explorerEntries, selection: $selectedFilePaths) {
-                TableColumn("Name", content: nameCell)
-                TableColumn("Size", content: sizeCell)
-                TableColumn("Modified", content: modifiedCell)
-            }
-            .frame(minHeight: 300)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    @ViewBuilder
-    private var filesUnavailableView: some View {
-        if isLoadingFiles {
-            Text("Checking whether this app exposes a readable data container…")
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else if isApplicationSelected {
-            Label(fileOperationsDisabledReason, systemImage: "questionmark.folder")
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Text("Select an app to browse its data container.")
-                .foregroundColor(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    private func nameCell(for entry: ExplorerEntry) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: entry.isDirectory ? "folder.fill" : "doc")
-                .foregroundStyle(entry.isDirectory ? Color.accentColor : Color.secondary)
-            Text(entry.name)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture(count: 2) {
-            open(entry)
-        }
-    }
-
-    private func sizeCell(for entry: ExplorerEntry) -> some View {
-        Text(entry.sizeText)
-            .foregroundColor(.secondary)
-    }
-
-    private func modifiedCell(for entry: ExplorerEntry) -> some View {
-        Text(entry.modifiedText)
-            .foregroundColor(.secondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
     /// Launches the currently selected app.
@@ -420,11 +293,6 @@ struct DeviceAppView: View {
             .store(in: &cancellables)
     }
 
-    /// Reveals the app's container directory in Finder.
-    func openDataFolder() {
-        refreshFiles()
-    }
-
     /// Shows a confirmation alert asking the user if they are sure they want to delete the selected app.
     func confirmDeleteApp() {
         shouldShowUninstallConfirmationAlert = true
@@ -458,8 +326,7 @@ struct DeviceAppView: View {
 
                 self.selectPreferredApplication(from: apps, preferredBundleID: preferredBundleID, previousBundleIDs: previousBundleIDs)
                 self.loadCurrentAppIcon()
-
-                self.refreshFiles()
+                self.syncFileBrowser()
             })
     }
 
@@ -498,265 +365,74 @@ struct DeviceAppView: View {
         lastBundleID = apps.first?.bundleIdentifier ?? ""
     }
 
-    private func refreshFiles() {
-        filesCancellable?.cancel()
-        selectedFilePaths.removeAll()
-        appFiles = []
-        directoryEntriesByPath = [:]
-        canDisplayFiles = false
+    /// Points the file browser at the chosen location. Choosing what is already showing keeps its place.
+    private func syncFileBrowser() {
+        switch fileLocation {
+        case .appData:
+            showAppData()
+        case .appGroup:
+            let groupID = appGroupID.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard selectedApplication.bundleIdentifier.isNotEmpty else {
-            explorerMessage = ""
+            guard groupID.isNotEmpty else {
+                fileBrowser.showNothing(reason: "Enter an app group identifier, then click Open. It looks like group.com.example.shared and is listed in the app’s entitlements.")
+                return
+            }
+
+            fileBrowser.show(
+                .live(deviceID: device.udid, domain: .appGroupDataContainer(groupID), canWriteToRoot: true),
+                id: device.udid + "|group|" + groupID,
+                title: groupID,
+                unreadableExplanation: "Can’t read that app group. Check the identifier, and that a development build using the group is installed."
+            )
+        case .crashLogs:
+            fileBrowser.show(
+                .live(deviceID: device.udid, domain: .systemCrashLogs, canWriteToRoot: false, isReadOnly: true),
+                id: device.udid + "|crashlogs",
+                title: "Crash Logs",
+                unreadableExplanation: "Can’t read the device’s crash logs."
+            )
+        }
+    }
+
+    private func showAppData() {
+        let application = currentApplication
+
+        guard application.bundleIdentifier.isNotEmpty else {
+            fileBrowser.showNothing()
             return
         }
 
         guard supportsFileOperations else {
-            explorerMessage = fileOperationsDisabledReason
+            fileBrowser.showNothing(reason: "Only development builds and the Files app share their files.")
             return
         }
 
-        isLoadingFiles = true
-        explorerMessage = "Checking app container…"
-
-        filesCancellable = DeviceCtl.listApplicationFiles(device.udid, appBundleId: selectedApplication.bundleIdentifier)
-            .receive(on: DispatchQueue.main)
-            .sink(receiveCompletion: { completion in
-                self.isLoadingFiles = false
-
-                if case .failure(let error) = completion {
-                    self.canDisplayFiles = false
-                    self.appFiles = []
-                    self.directoryEntriesByPath = [:]
-                    self.explorerMessage = self.message(for: error)
-                }
-            }, receiveValue: { filesList in
-                self.appFiles = filesList.appFiles
-                self.directoryEntriesByPath = Self.makeDirectoryEntries(from: filesList.appFiles)
-                self.canDisplayFiles = true
-                self.updateExplorerMessageForCurrentDirectory()
-            })
+        fileBrowser.show(
+            .live(deviceID: device.udid, domain: .appDataContainer(application.bundleIdentifier), canWriteToRoot: false),
+            id: device.udid + "|" + application.bundleIdentifier,
+            title: application.displayName,
+            unreadableExplanation: "Can’t read this app’s files. Only development builds and the Files app share their data container."
+        )
     }
-
-    private func navigateUp() {
-        guard currentDirectory.isNotEmpty else { return }
-
-        let pathComponents = currentDirectory.split(separator: "/").dropLast()
-        currentDirectory = pathComponents.joined(separator: "/")
-        selectedFilePaths.removeAll()
-        updateExplorerMessageForCurrentDirectory()
-    }
-
-    private func open(_ entry: ExplorerEntry) {
-        guard entry.isDirectory else { return }
-        currentDirectory = entry.id
-        selectedFilePaths.removeAll()
-        updateExplorerMessageForCurrentDirectory()
-    }
-
-    private func updateExplorerMessageForCurrentDirectory() {
-        guard supportsFileOperations else {
-            explorerMessage = fileOperationsDisabledReason
-            return
-        }
-
-        explorerMessage = explorerEntries.isEmpty ? "This folder is empty." : ""
-    }
-
-    private func uploadFiles() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = true
-        panel.canCreateDirectories = false
-        panel.prompt = "Upload"
-
-        guard panel.runModal() == .OK else { return }
-
-        let urls = panel.urls
-        guard urls.isNotEmpty else { return }
-        guard let destinationPath = uploadDestinationPath else {
-            explorerMessage = "Open a writable folder such as Documents before uploading."
-            return
-        }
-
-        fileOperationVerb = "Uploading"
-        fileOperationCompletedCount = 0
-        fileOperationTotalCount = urls.count
-        isPerformingFileOperation = true
-        explorerMessage = "Uploading \(urls.count) item\(urls.count == 1 ? "" : "s")…"
-
-        DeviceCtl.copyItemsToApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourceURLs: urls, destinationPath: destinationPath, progress: { completedCount, totalCount in
-            self.fileOperationCompletedCount = completedCount
-            self.fileOperationTotalCount = totalCount
-        }) { result in
-            self.isPerformingFileOperation = false
-
-            switch result {
-            case .success:
-                self.fileOperationCompletedCount = self.fileOperationTotalCount
-                self.explorerMessage = "Upload complete."
-                self.refreshFiles()
-            case .failure(let error):
-                self.explorerMessage = self.message(for: error)
-            }
-        }
-    }
-
-    private func downloadSelectedFiles() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
-
-        guard panel.runModal() == .OK, let destinationDirectory = panel.url else { return }
-
-        fileOperationVerb = "Downloading"
-        fileOperationCompletedCount = 0
-        fileOperationTotalCount = selectedExplorerEntries.count
-        isPerformingFileOperation = true
-        explorerMessage = "Downloading \(selectedExplorerEntries.count) item\(selectedExplorerEntries.count == 1 ? "" : "s")…"
-
-        DeviceCtl.copyItemsFromApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, sourcePaths: selectedExplorerEntries.map(\.id), destinationDirectory: destinationDirectory, progress: { completedCount, totalCount in
-            self.fileOperationCompletedCount = completedCount
-            self.fileOperationTotalCount = totalCount
-        }) { result in
-            self.isPerformingFileOperation = false
-
-            switch result {
-            case .success:
-                self.fileOperationCompletedCount = self.fileOperationTotalCount
-                self.explorerMessage = "Download complete."
-            case .failure(let error):
-                self.explorerMessage = self.message(for: error)
-            }
-        }
-    }
-
-    private func confirmDeleteFiles() {
-        shouldShowDeleteFilesConfirmation = true
-    }
-
-    private func deleteSelectedFiles() {
-        let names = selectedExplorerEntries.map(\.name)
-
-        isPerformingFileOperation = true
-        explorerMessage = "Deleting \(names.count) item\(names.count == 1 ? "" : "s")…"
-
-        DeviceCtl.deleteItemsFromApplicationContainer(device.udid, appBundleId: selectedApplication.bundleIdentifier, itemNames: names, inDirectory: currentDirectory) { result in
-            self.isPerformingFileOperation = false
-
-            switch result {
-            case .success:
-                self.explorerMessage = "Delete complete."
-                self.refreshFiles()
-            case .failure(let error):
-                self.explorerMessage = self.message(for: error)
-            }
-        }
-    }
-
-    private func message(for error: DeviceCtl.Error) -> String {
-        switch error {
-        case .missingCommand:
-            return "xcrun could not be launched."
-        case .missingOutput:
-            return fileOperationsDisabledReason
-        case .unknown(let underlyingError):
-            let description = underlyingError.localizedDescription.trimmingCharacters(in: .whitespacesAndNewlines)
-            return description.isEmpty ? fileOperationsDisabledReason : description
-        }
-    }
-
 }
 
 private extension DeviceAppView {
-    static func makeDirectoryEntries(from appFiles: [DeviceCtl.AppFile]) -> [String: [ExplorerEntry]] {
-        var entriesByDirectory: [String: [String: ExplorerEntry]] = ["": [:]]
+    /// The places on a device that the file browser can show.
+    enum FileLocation: String, CaseIterable, Identifiable {
+        case appData
+        case appGroup
+        case crashLogs
 
-        for file in appFiles {
-            let pathComponents = file.relativePath
-                .split(separator: "/", omittingEmptySubsequences: true)
-                .map(String.init)
+        var id: String { rawValue }
 
-            guard pathComponents.isNotEmpty else { continue }
-
-            var parentDirectory = ""
-
-            for (index, component) in pathComponents.enumerated() {
-                let entryID = parentDirectory.isEmpty ? component : parentDirectory + "/" + component
-                let isLeaf = index == pathComponents.count - 1
-
-                let entry = ExplorerEntry(
-                    id: entryID,
-                    name: isLeaf ? file.name : component,
-                    isDirectory: isLeaf ? file.isDirectory : true,
-                    size: isLeaf ? file.size : nil,
-                    lastModified: isLeaf ? file.lastModDate : nil
-                )
-
-                var siblings = entriesByDirectory[parentDirectory] ?? [:]
-                if let existing = siblings[entryID] {
-                    siblings[entryID] = existing.merging(with: entry)
-                } else {
-                    siblings[entryID] = entry
-                }
-                entriesByDirectory[parentDirectory] = siblings
-
-                if isLeaf, file.isDirectory {
-                    entriesByDirectory[entryID, default: [:]] = entriesByDirectory[entryID, default: [:]]
-                }
-
-                parentDirectory = entryID
-            }
-        }
-
-        return entriesByDirectory.mapValues { siblings in
-            siblings.values.sorted { lhs, rhs in
-                if lhs.isDirectory != rhs.isDirectory {
-                    return lhs.isDirectory && !rhs.isDirectory
-                }
-
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        var title: String {
+            switch self {
+            case .appData: return "App Data"
+            case .appGroup: return "App Group"
+            case .crashLogs: return "Crash Logs"
             }
         }
     }
-
-    struct ExplorerEntry: Identifiable, Hashable {
-        let id: String
-        let name: String
-        let isDirectory: Bool
-        let size: Int?
-        let lastModified: Date?
-
-        func merging(with other: ExplorerEntry) -> ExplorerEntry {
-            ExplorerEntry(
-                id: id,
-                name: other.name,
-                isDirectory: isDirectory || other.isDirectory,
-                size: other.size ?? size,
-                lastModified: other.lastModified ?? lastModified
-            )
-        }
-
-        var sizeText: String {
-            guard let size else { return "—" }
-            return ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-        }
-
-        var modifiedText: String {
-            guard let lastModified else { return "—" }
-            return DeviceAppView.fileDateFormatter.string(from: lastModified)
-        }
-    }
-
-    static let fileDateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateStyle = .medium
-        formatter.timeStyle = .short
-        return formatter
-    }()
 }
 
 extension Notification.Name {

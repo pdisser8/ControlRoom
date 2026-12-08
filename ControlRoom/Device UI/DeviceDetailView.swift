@@ -21,7 +21,7 @@ struct DeviceDetailView: View {
     @ObservedObject var devicesController: DevicesController
 
     private var subtitle: String {
-        [device.marketingName ?? device.name, device.osVersion.map { "iOS \($0)" }].compactMap { $0 }.joined(separator: " – ")
+        [device.marketingName ?? device.name, device.osDescription].compactMap { $0 }.joined(separator: " – ")
     }
 
     var body: some View {
@@ -48,6 +48,12 @@ struct DeviceDetailView: View {
                     .fontWeight(.semibold)
             }
             .font(.subheadline)
+            if DeviceHub.isAvailable {
+                HStack {
+                    Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
+                        .help("See this device’s screen live and control it from your Mac")
+                }
+            }
             HStack {
                 Button("Install App", action: installApp)
                     .disabled(isInstallingApp)
@@ -69,7 +75,7 @@ struct DeviceDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .tabItem {
-                Text("System")
+            Label("System", systemImage: "gear")
         }
     }
 
@@ -122,19 +128,26 @@ struct DeviceDetailView: View {
         installStatusMessage = "Installing \(selectedURL.lastPathComponent)…"
 
         DeviceCtl.install(device.udid, appBundlePath: selectedURL.path) { result in
-            self.isInstallingApp = false
-
-            switch result {
-            case .success:
-                self.installStatusMessage = "Installed \(selectedURL.lastPathComponent)."
-                NotificationCenter.default.post(
-                    name: .deviceAppInstallDidFinish,
-                    object: self.device.udid,
-                    userInfo: [DeviceAppInstallNotification.bundleIdentifierKey: preferredBundleIdentifier as Any]
-                )
-            case .failure(let error):
-                self.installStatusMessage = self.installMessage(for: error)
+            DispatchQueue.main.async {
+                self.finishInstall(result, fileName: selectedURL.lastPathComponent, bundleIdentifier: preferredBundleIdentifier)
             }
+        }
+    }
+
+    /// Updates the UI after an install. devicectl calls back on a background queue, so this must be dispatched to the main thread.
+    private func finishInstall(_ result: Result<Data, CommandLineError>, fileName: String, bundleIdentifier preferredBundleIdentifier: String?) {
+        self.isInstallingApp = false
+
+        switch result {
+        case .success:
+            self.installStatusMessage = "Installed \(fileName)."
+            NotificationCenter.default.post(
+                name: .deviceAppInstallDidFinish,
+                object: self.device.udid,
+                userInfo: [DeviceAppInstallNotification.bundleIdentifierKey: preferredBundleIdentifier as Any]
+            )
+        case .failure(let error):
+            self.installStatusMessage = self.installMessage(for: error)
         }
     }
 

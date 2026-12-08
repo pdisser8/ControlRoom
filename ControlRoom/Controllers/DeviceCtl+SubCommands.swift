@@ -91,8 +91,8 @@ extension DeviceCtl {
             Command(["device", "info", "processes", "--device", deviceId] + flags.flatMap(\.arguments))
         }
         
-        static func listApplicationFiles(_ deviceId: String, appBundleId: String, subdirectory: String? = nil, flags: [Flag] = []) -> Command {
-            var arguments = ["device", "info", "files", "--device", deviceId, "--domain-type", "appDataContainer", "--domain-identifier", appBundleId]
+        static func listFiles(_ deviceId: String, domain: FileDomain, subdirectory: String? = nil, flags: [Flag] = []) -> Command {
+            var arguments = ["device", "info", "files", "--device", deviceId] + domain.arguments
 
             if let subdirectory, subdirectory.isNotEmpty {
                 arguments += ["--subdirectory", subdirectory]
@@ -101,7 +101,17 @@ extension DeviceCtl {
             return Command(arguments + flags.flatMap(\.arguments))
         }
 
-        static func copyToAppDataContainer(_ deviceId: String, appBundleId: String, sourcePaths: [String], destination: String? = nil, removeExistingContent: Bool = false) -> Command {
+        /// Copies items to the device.
+        ///
+        /// devicectl reads `destination` differently depending on the number of sources. With one source
+        /// it is the final path of that item, and an existing folder at that path is replaced. With several
+        /// sources it is the folder the items are merged into. Use `upload` to get this right.
+        ///
+        /// `--remove-existing-content` is always passed as false, and there is deliberately no way to turn
+        /// it on. When true, devicectl erases the entire domain before copying, not just the destination
+        /// folder. Verified with Xcode 26.2 on an app data container: re-uploading `Documents/x` with it
+        /// removed the app's preferences, saved state, `tmp` contents and the rest of `Documents`.
+        static func copyTo(_ deviceId: String, domain: FileDomain, sourcePaths: [String], destination: String? = nil) -> Command {
             var arguments = ["device", "copy", "to", "--device", deviceId]
             arguments += sourcePaths.flatMap { ["--source", $0] }
 
@@ -109,20 +119,81 @@ extension DeviceCtl {
                 arguments += ["--destination", destination]
             }
 
-            arguments += ["--domain-type", "appDataContainer", "--domain-identifier", appBundleId]
-            arguments += ["--remove-existing-content", removeExistingContent ? "true" : "false"]
+            arguments += domain.arguments
+            arguments += ["--remove-existing-content", "false"]
             return Command(arguments)
         }
 
-        static func copyFromAppDataContainer(_ deviceId: String, appBundleId: String, source: String, destination: String? = nil) -> Command {
+        /// Uploads items into `directory` with a single devicectl call, never replacing the folder itself.
+        static func upload(_ deviceId: String, domain: FileDomain, sourceURLs: [URL], directory: String) -> Command {
+            let sourcePaths = sourceURLs.map(\.path)
+
+            if sourceURLs.count == 1, let onlySource = sourceURLs.first {
+                let destination = directory.isEmpty ? onlySource.lastPathComponent : directory + "/" + onlySource.lastPathComponent
+                return copyTo(deviceId, domain: domain, sourcePaths: sourcePaths, destination: destination)
+            }
+
+            // Several sources always need a destination; "." is the top level of the domain.
+            return copyTo(deviceId, domain: domain, sourcePaths: sourcePaths, destination: directory.isEmpty ? "." : directory)
+        }
+
+        static func copyFrom(_ deviceId: String, domain: FileDomain, source: String, destination: String? = nil) -> Command {
             var arguments = ["device", "copy", "from", "--device", deviceId, "--source", source]
 
             if let destination, destination.isNotEmpty {
                 arguments += ["--destination", destination]
             }
 
-            arguments += ["--domain-type", "appDataContainer", "--domain-identifier", appBundleId]
+            arguments += domain.arguments
             return Command(arguments)
+        }
+
+        // MARK: Device controls
+
+        /// Saves a PNG of the device's screen. devicectl only accepts a destination ending in `.png`.
+        static func screenshot(_ deviceId: String, destination: String) -> Command {
+            Command(["device", "capture", "screenshot", "--device", deviceId, "--destination", destination])
+        }
+
+        static func appearanceInfo(_ deviceId: String, flags: [Flag] = []) -> Command {
+            Command(["device", "info", "appearance", "--device", deviceId] + flags.flatMap(\.arguments))
+        }
+
+        static func setAppearance(_ deviceId: String, style: UserInterfaceStyle) -> Command {
+            Command(["device", "settings", "appearance", "--device", deviceId, "--mode", style.rawValue])
+        }
+
+        static func orientationInfo(_ deviceId: String, flags: [Flag] = []) -> Command {
+            Command(["device", "orientation", "get", "--device", deviceId] + flags.flatMap(\.arguments))
+        }
+
+        static func setOrientation(_ deviceId: String, orientation: Orientation) -> Command {
+            Command(["device", "orientation", "set", "--device", deviceId, orientation.rawValue])
+        }
+
+        static func rotate(_ deviceId: String, direction: RotationDirection) -> Command {
+            Command(["device", "orientation", "rotate", "--device", deviceId, direction.rawValue])
+        }
+
+        /// Makes the device report a fixed location. The coordinates are joined to their options with
+        /// "=" so that a negative value is never mistaken for another option.
+        static func setLocation(_ deviceId: String, latitude: Double, longitude: Double) -> Command {
+            Command(["device", "simulate", "location", "coordinate", "--device", deviceId, "--latitude=\(latitude)", "--longitude=\(longitude)"])
+        }
+
+        /// Stops simulating a location, so the device reports where it really is again.
+        static func clearLocation(_ deviceId: String) -> Command {
+            Command(["device", "simulate", "location", "clear", "--device", deviceId])
+        }
+
+        /// Puts what is on the Mac's clipboard onto the device's, keeping every type it can.
+        static func sendPasteboard(_ deviceId: String) -> Command {
+            Command(["device", "pasteboard", "transfer", "to", "--device", deviceId])
+        }
+
+        /// Puts what is on the device's clipboard onto the Mac's, replacing what was there.
+        static func fetchPasteboard(_ deviceId: String) -> Command {
+            Command(["device", "pasteboard", "transfer", "from", "--device", deviceId])
         }
 
         static func registerLoggingProfile() -> Command {
@@ -171,11 +242,79 @@ extension DeviceCtl {
         }
     }
     
+    /// Light or dark appearance.
+    enum UserInterfaceStyle: String, CaseIterable, Identifiable {
+        case light
+        case dark
+
+        var id: String { rawValue }
+        var displayName: String { rawValue.capitalized }
+    }
+
+    /// The orientations a device can be put into.
+    enum Orientation: String, CaseIterable, Identifiable {
+        case portrait
+        case landscapeLeft
+        case portraitUpsideDown
+        case landscapeRight
+
+        var id: String { rawValue }
+
+        var displayName: String {
+            switch self {
+            case .portrait: return "Portrait"
+            case .landscapeLeft: return "Landscape Left"
+            case .portraitUpsideDown: return "Upside Down"
+            case .landscapeRight: return "Landscape Right"
+            }
+        }
+    }
+
+    enum RotationDirection: String {
+        case left
+        case right
+    }
+
+    /// A storage area that devicectl's file commands can read and write.
+    struct FileDomain: Hashable {
+        let type: String
+        let identifier: String?
+
+        /// The data container of an installed app. Only development builds and the Files app are readable.
+        static func appDataContainer(_ bundleIdentifier: String) -> FileDomain {
+            FileDomain(type: "appDataContainer", identifier: bundleIdentifier)
+        }
+
+        /// A container shared by the apps of one app group, e.g. `group.com.example.shared`.
+        static func appGroupDataContainer(_ groupIdentifier: String) -> FileDomain {
+            FileDomain(type: "appGroupDataContainer", identifier: groupIdentifier)
+        }
+
+        /// The device's crash reports and diagnostic logs. Read-only in practice.
+        static let systemCrashLogs = FileDomain(type: "systemCrashLogs", identifier: nil)
+
+        /// A scratch area on the device that is private to `identifier`.
+        static func temporary(_ identifier: String) -> FileDomain {
+            FileDomain(type: "temporary", identifier: identifier)
+        }
+
+        var arguments: [String] {
+            var arguments = ["--domain-type", type]
+
+            if let identifier, identifier.isNotEmpty {
+                arguments += ["--domain-identifier", identifier]
+            }
+
+            return arguments
+        }
+    }
+
     enum Flag: Hashable {
         case json
         case verbose
         case jsonOutput(String)
         case includeAllApps
+        case noRecurse
         
         var arguments: [String] {
             switch self {
@@ -187,6 +326,8 @@ extension DeviceCtl {
                 return ["--json-output", path]
             case .includeAllApps:
                 return ["--include-all-apps"]
+            case .noRecurse:
+                return ["--no-recurse"]
             }
         }
     }

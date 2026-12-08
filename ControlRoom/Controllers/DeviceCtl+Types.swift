@@ -44,8 +44,59 @@ extension DeviceCtl {
         let isPaired: Bool?
         let isConnected: Bool?
         let connectionType: String?
+        /// devicectl's `reality` value: "physical" or "simulated". Xcode 26 lists simulators here too.
+        let reality: String?
+        /// devicectl's `deviceType` value, such as "iPad" or "iPhone". The platform is "iOS" for both.
+        let deviceType: String?
 
         var id: String { udid }
+
+        var isSimulator: Bool { reality?.lowercased() == "simulated" }
+
+        /// The name of the operating system as Apple brands it for this kind of device.
+        var osName: String {
+            switch deviceType?.lowercased() {
+            case "ipad": return "iPadOS"
+            case "iphone", "ipod": return "iOS"
+            default: break
+            }
+
+            switch platform {
+            case .tvOS?: return "tvOS"
+            case .watchOS?: return "watchOS"
+            case .visionOS?: return "visionOS"
+            case .macOS?: return "macOS"
+            default: return "iOS"
+            }
+        }
+
+        /// The operating system and its version, e.g. "iPadOS 27.2.1". Nil when the version is unknown.
+        var osDescription: String? {
+            osVersion.map { "\(osName) \($0)" }
+        }
+
+        /// The SF Symbol that pictures this kind of device.
+        var symbolName: String {
+            switch deviceType?.lowercased() {
+            case "ipad": return "ipad"
+            case "iphone": return "iphone"
+            case "ipod": return "ipodtouch"
+            case "appletv": return "appletv"
+            case "applewatch": return "applewatch"
+            case "applevision", "realitydevice": return "visionpro"
+            case "mac": return "laptopcomputer"
+            default: break
+            }
+
+            switch platform {
+            case .iOS?: return "iphone"
+            case .tvOS?: return "appletv"
+            case .watchOS?: return "applewatch"
+            case .visionOS?: return "visionpro"
+            case .macOS?: return "laptopcomputer"
+            default: return "questionmark.circle"
+            }
+        }
 
         init(udid: String,
              name: String,
@@ -58,7 +109,9 @@ extension DeviceCtl {
              connectionState: ConnectionState?,
              isPaired: Bool?,
              isConnected: Bool?,
-             connectionType: String?) {
+             connectionType: String?,
+             reality: String? = "physical",
+             deviceType: String? = nil) {
             self.udid = udid
             self.name = name
             self.platform = platform
@@ -71,6 +124,8 @@ extension DeviceCtl {
             self.isPaired = isPaired
             self.isConnected = isConnected
             self.connectionType = connectionType
+            self.reality = reality
+            self.deviceType = deviceType
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -80,7 +135,7 @@ extension DeviceCtl {
             case connectionProperties
         }
 
-        private enum HardwareKeys: String, CodingKey { case udid, platform, marketingName }
+        private enum HardwareKeys: String, CodingKey { case udid, platform, marketingName, reality, deviceType }
         private enum DevicePropsKeys: String, CodingKey { case name, osVersionNumber, bootState }
         private enum ConnectionPropsKeys: String, CodingKey { case pairingState, tunnelState, transportType }
 
@@ -92,6 +147,8 @@ extension DeviceCtl {
             let platformString = try? hardware.decode(String.self, forKey: .platform)
             platform = platformString.flatMap { Platform(rawValue: $0.lowercased()) }
             marketingName = try? hardware.decode(String.self, forKey: .marketingName)
+            reality = try? hardware.decode(String.self, forKey: .reality)
+            deviceType = try? hardware.decode(String.self, forKey: .deviceType)
 
             let deviceProps = try container.nestedContainer(keyedBy: DevicePropsKeys.self, forKey: .deviceProperties)
             name = (try? deviceProps.decode(String.self, forKey: .name)) ?? "Unknown"
@@ -131,6 +188,39 @@ extension DeviceCtl {
         case disconnected
         case paired
         case unknown
+    }
+
+    /// The `result` object that every devicectl JSON output wraps its payload in.
+    struct ResultEnvelope<Payload: Decodable>: Decodable {
+        let result: Payload
+    }
+
+    /// The payload of `devicectl device info processes`.
+    struct RunningProcesses: Decodable {
+        let runningProcesses: [Process]
+    }
+
+    /// The parts of `devicectl device info appearance` that Control Room shows.
+    struct AppearanceInfo: Decodable, Equatable {
+        let userInterfaceStyle: String?
+        let textSize: String?
+
+        var style: UserInterfaceStyle? {
+            userInterfaceStyle.flatMap { UserInterfaceStyle(rawValue: $0.lowercased()) }
+        }
+    }
+
+    /// The result of `devicectl device orientation get`.
+    struct OrientationInfo: Decodable, Equatable {
+        /// The reported orientation, which can also be `faceUp` or `faceDown` for a device lying flat.
+        let deviceOrientation: String?
+        /// The orientation ignoring face up and face down, which is the one that decides how the screen is drawn.
+        let deviceOrientationNonFlat: String?
+        let deviceIsOrientationLocked: Bool?
+
+        var orientation: Orientation? {
+            (deviceOrientationNonFlat ?? deviceOrientation).flatMap(Orientation.init(rawValue:))
+        }
     }
 
     struct RuntimeList: Decodable, Equatable {
@@ -273,7 +363,9 @@ extension DeviceCtl {
         let isDirectory: Bool
         let size: Int?
         let lastModDate: Date?
-    
+        /// True for a symbolic link, whatever it points at.
+        let isSymbolicLink: Bool
+
         private enum CodingKeys: String, CodingKey {
             case name
             case relativePath
@@ -291,14 +383,16 @@ extension DeviceCtl {
 
         private enum ResourcesKeys: String, CodingKey {
             case isDirectory
+            case isSymbolicLink
         }
 
-        init(name: String, relativePath: String, isDirectory: Bool, size: Int?, lastModDate: Date?) {
+        init(name: String, relativePath: String, isDirectory: Bool, size: Int?, lastModDate: Date?, isSymbolicLink: Bool = false) {
             self.name = name
             self.relativePath = relativePath
             self.isDirectory = isDirectory
             self.size = size
             self.lastModDate = lastModDate
+            self.isSymbolicLink = isSymbolicLink
         }
 
         init(from decoder: Decoder) throws {
@@ -313,8 +407,10 @@ extension DeviceCtl {
 
             if let resources = try? container.nestedContainer(keyedBy: ResourcesKeys.self, forKey: .resources) {
                 isDirectory = (try? resources.decode(Bool.self, forKey: .isDirectory)) ?? false
+                isSymbolicLink = (try? resources.decode(Bool.self, forKey: .isSymbolicLink)) ?? false
             } else {
                 isDirectory = (try? container.decode(Bool.self, forKey: .isDirectory)) ?? false
+                isSymbolicLink = false
             }
 
             let metadata = try? container.nestedContainer(keyedBy: MetadataKeys.self, forKey: .metadata)
@@ -342,6 +438,12 @@ extension DeviceCtl {
             } else {
                 lastModDate = nil
             }
+        }
+
+        /// Returns the same file with its path moved below `directory`, for listings that devicectl reports relative to a subdirectory.
+        func relocated(under directory: String) -> AppFile {
+            guard directory.isNotEmpty else { return self }
+            return AppFile(name: name, relativePath: directory + "/" + relativePath, isDirectory: isDirectory, size: size, lastModDate: lastModDate, isSymbolicLink: isSymbolicLink)
         }
 
         private static func date(from string: String) -> Date? {

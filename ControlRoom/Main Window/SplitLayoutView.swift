@@ -54,6 +54,8 @@ struct SplitLayoutView: View {
                     if let id = selectedDeviceID,
                        let device = devicesController.devices.first(where: { $0.id == id }) {
                         DeviceControlView(device: device, devicesController: devicesController)
+                            // A new identity per device, so one device's apps and files never show under another.
+                            .id(device.udid)
                             .padding()
                     } else {
                         Text("Select a device from the list.")

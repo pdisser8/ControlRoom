@@ -82,6 +82,12 @@ struct SidebarView: View {
                         case .failed:
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Failed to load devices")
+                                if let message = devicesController.lastErrorMessage {
+                                    Text(message)
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+                                }
+                                Button("Retry", action: devicesController.reload)
                             }
                         case .success:
                             if filteredDevices.isEmpty {
@@ -90,6 +96,11 @@ struct SidebarView: View {
                                 ForEach(filteredDevices) { device in
                                     DeviceSidebarView(device: device)
                                         .tag(device.id)
+                                        .contextMenu {
+                                            if DeviceHub.isAvailable {
+                                                Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
+                                            }
+                                        }
                                 }
                             }
                         }
@@ -134,6 +145,8 @@ struct SidebarView: View {
             if newMode == .devices {
                 devicesController.reload()
                 controller.selectedSimulatorIDs.removeAll()
+            } else {
+                devicesController.stopMonitoring()
             }
         }
     }

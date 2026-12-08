@@ -19,9 +19,15 @@ struct DeviceControlView: View {
             DeviceDetailView(device: device, devicesController: devicesController)
             // Apps tab loads apps itself using DeviceCtl
             DeviceAppView(device: device)
+            // Screenshot, appearance and orientation
+            DeviceControlsView(device: device)
+            // Location simulation, on the same map screen the simulators use
+            DeviceLocationView(device: device)
+            // What is running on the device, and quitting one of them
+            DeviceProcessesView(device: device)
             // Diagnostics tab removed – DeviceDiagnosticsView not yet implemented
         }
-        .navigationSubtitle([device.marketingName ?? device.name, device.osVersion.map { "iOS \($0)" }].compactMap { $0 }.joined(separator: " – "))
+        .navigationSubtitle([device.marketingName ?? device.name, device.osDescription].compactMap { $0 }.joined(separator: " – "))
     }
 }
 
