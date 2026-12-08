@@ -41,6 +41,7 @@
 		51AB56D92A127F9F002B5A67 /* ChromeRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56D82A127F9F002B5A67 /* ChromeRenderer.swift */; };
 		51AB56DC2A129647002B5A67 /* ChromeRendererTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56DB2A129647002B5A67 /* ChromeRendererTypes.swift */; };
 		51AB56DE2A13D14A002B5A67 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56DD2A13D14A002B5A67 /* DeepLink.swift */; };
+		CD0DE20C15479F92EDA30014 /* ToastCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C76EADE34F29A9BACD7AA311 /* ToastCenter.swift */; };
 		51AB56E02A13D189002B5A67 /* DeepLinksController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56DF2A13D189002B5A67 /* DeepLinksController.swift */; };
 		51AB56E52A13D3F6002B5A67 /* DeepLinkEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56E42A13D3F6002B5A67 /* DeepLinkEditorView.swift */; };
 		51AB56E72A140D53002B5A67 /* NSColor-Conversions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AB56E62A140D53002B5A67 /* NSColor-Conversions.swift */; };
@@ -101,6 +102,7 @@
 		C800EFD22F2A6A220079C3F2 /* DeviceSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800EFD12F2A6A220079C3F2 /* DeviceSidebarView.swift */; };
 		D163008D57F632D0BE4E6E4D /* WatchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3F59E6C3D486F8E2305217C /* WatchView.swift */; };
 		C800EFD42F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */; };
+		1E06B7AE1160AE2531D5E0BB /* ToastCenterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4E26C8A72A558A9EA3835E1 /* ToastCenterTests.swift */; };
 		F1A638DB9FFC96E2183928D8 /* WatchControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F19D1DF10EDDB50BFD55AD34 /* WatchControllerTests.swift */; };
 		B01A222C9824188EBB286F62 /* DeviceLocationSimulatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */; };
 		E81C0AB3EF5B61F3E18F0D93 /* DeviceProcessesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */; };
@@ -172,6 +174,7 @@
 		51AB56D82A127F9F002B5A67 /* ChromeRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeRenderer.swift; sourceTree = "<group>"; };
 		51AB56DB2A129647002B5A67 /* ChromeRendererTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChromeRendererTypes.swift; sourceTree = "<group>"; };
 		51AB56DD2A13D14A002B5A67 /* DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLink.swift; sourceTree = "<group>"; };
+		C76EADE34F29A9BACD7AA311 /* ToastCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastCenter.swift; sourceTree = "<group>"; };
 		51AB56DF2A13D189002B5A67 /* DeepLinksController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinksController.swift; sourceTree = "<group>"; };
 		51AB56E42A13D3F6002B5A67 /* DeepLinkEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkEditorView.swift; sourceTree = "<group>"; };
 		51AB56E62A140D53002B5A67 /* NSColor-Conversions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSColor-Conversions.swift"; sourceTree = "<group>"; };
@@ -237,6 +240,7 @@
 		C800EFD12F2A6A220079C3F2 /* DeviceSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSidebarView.swift; sourceTree = "<group>"; };
 		A3F59E6C3D486F8E2305217C /* WatchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchView.swift; sourceTree = "<group>"; };
 		C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCtlSubCommandsTests.swift; sourceTree = "<group>"; };
+		F4E26C8A72A558A9EA3835E1 /* ToastCenterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToastCenterTests.swift; sourceTree = "<group>"; };
 		F19D1DF10EDDB50BFD55AD34 /* WatchControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchControllerTests.swift; sourceTree = "<group>"; };
 		A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLocationSimulatorTests.swift; sourceTree = "<group>"; };
 		C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProcessesTests.swift; sourceTree = "<group>"; };
@@ -374,6 +378,7 @@
 				ACD2064C2431F20000F8659B /* CommandLineExecuter.swift */,
 				55DF68B823F86C0700E717D3 /* ContextMenu.swift */,
 				51AB56DD2A13D14A002B5A67 /* DeepLink.swift */,
+				C76EADE34F29A9BACD7AA311 /* ToastCenter.swift */,
 				51AB56EC2A143B90002B5A67 /* Double-Rounding.swift */,
 				41C44ACC2616FCB50016B1E4 /* FFMPEGConverter.swift */,
 				5534158523FE1AC4005C0A41 /* Flow.swift */,
@@ -554,6 +559,7 @@
 			isa = PBXGroup;
 			children = (
 				C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */,
+				F4E26C8A72A558A9EA3835E1 /* ToastCenterTests.swift */,
 				F19D1DF10EDDB50BFD55AD34 /* WatchControllerTests.swift */,
 				A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */,
 				C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */,
@@ -803,6 +809,7 @@
 				51AB56D92A127F9F002B5A67 /* ChromeRenderer.swift in Sources */,
 				511BA59823F4096800E3E660 /* Simulator.swift in Sources */,
 				51AB56DE2A13D14A002B5A67 /* DeepLink.swift in Sources */,
+				CD0DE20C15479F92EDA30014 /* ToastCenter.swift in Sources */,
 				51AB56E52A13D3F6002B5A67 /* DeepLinkEditorView.swift in Sources */,
 				51AB56DC2A129647002B5A67 /* ChromeRendererTypes.swift in Sources */,
 				C9C203ED2B17FEA80081E1EF /* LocalSearchRowView.swift in Sources */,
@@ -855,6 +862,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C800EFD42F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift in Sources */,
+				1E06B7AE1160AE2531D5E0BB /* ToastCenterTests.swift in Sources */,
 				F1A638DB9FFC96E2183928D8 /* WatchControllerTests.swift in Sources */,
 				B01A222C9824188EBB286F62 /* DeviceLocationSimulatorTests.swift in Sources */,
 				E81C0AB3EF5B61F3E18F0D93 /* DeviceProcessesTests.swift in Sources */,

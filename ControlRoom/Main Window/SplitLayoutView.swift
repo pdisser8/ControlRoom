@@ -14,6 +14,8 @@ struct SplitLayoutView: View {
     @StateObject private var devicesController = DevicesController()
     /// Captures the screens being watched. Lives here so watching carries on whatever the window is showing.
     @StateObject private var watchController = WatchController()
+    /// Short confirmations such as "Copied UDID".
+    @StateObject private var toasts = ToastCenter()
 
     @State private var sidebarMode: SidebarMode = .simulators
     @State private var selectedDeviceID: String?
@@ -69,6 +71,10 @@ struct SplitLayoutView: View {
             }
         }
         .environmentObject(watchController)
+        .environmentObject(toasts)
+        .overlay(alignment: .bottom) {
+            ToastView(center: toasts)
+        }
     }
 
     func copyFilesFromProviders(_ providers: [NSItemProvider], toFilePath filePath: Simulator.FilePathKind) -> Bool {

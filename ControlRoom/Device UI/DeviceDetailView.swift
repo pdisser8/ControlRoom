@@ -26,72 +26,95 @@ struct DeviceDetailView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                labeled("Name", value: device.name)
-                labeled("OS Version", value: device.osVersion)
-                labeled("Device Model", value: device.marketingName)
-                labeled("UDID", value: device.udid)
-            } header: {
-                Text("Device")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-            }
-            .font(.subheadline)
-            
-            Section {
-                labeled("Booted State", value: device.bootState)
-                labeled("Paired State", value: device.pairingState)
-                labeled("Transport Type", value: device.transportType)
-            } header: {
-                Text("State")
-                    .font(.title2)
-                    .fontWeight(.semibold)
-            }
-            .font(.subheadline)
-            HStack {
-                if DeviceHub.isAvailable {
-                    Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
-                        .help("See this device’s screen live and control it from your Mac")
+        // Laid out like the simulator's System tab: actions first, then what the device is, then things to do with it.
+        ScrollView {
+            Form {
+                Section {
+                    LabeledContent("Device:") {
+                        HStack {
+                            if DeviceHub.isAvailable {
+                                Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
+                                    .help("See this device’s screen live and control it from your Mac")
+                            }
+
+                            Button(watch.isWatching(device.udid) ? "Stop Watching" : "Start Watching") {
+                                watch.toggle(WatchTarget(device: device))
+                            }
+                            .help("Keep an up-to-date picture of this device’s screen in the Watch tab")
+
+                            Button("Reboot", action: rebootDevice)
+                        }
+                    }
                 }
 
-                Button(watch.isWatching(device.udid) ? "Stop Watching" : "Start Watching") {
-                    watch.toggle(WatchTarget(device: device))
+                Section {
+                    labeled("Name", value: device.name)
+                    labeled("Device Model", value: device.marketingName)
+                    labeled("OS Version", value: device.osVersion)
+                    labeled("Device ID", value: device.udid)
+                    labeled("Booted State", value: device.bootState)
+                    labeled("Paired State", value: device.pairingState)
+                    labeled("Transport Type", value: device.transportType)
                 }
-                .help("Keep an up-to-date picture of this device’s screen in the Watch tab")
-            }
-            HStack {
-                Button("Install App", action: installApp)
-                    .disabled(isInstallingApp)
 
-                if installStatusMessage.isNotEmpty {
-                    Text(installStatusMessage)
-                        .foregroundColor(.secondary)
-                        .font(.caption)
+                Spacer()
+                    .frame(height: 40)
+
+                HStack {
+                    TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
+                    Button("Open", action: openURL)
+                    Menu("Saved Links") {
+                        ForEach(deepLinks.links) { link in
+                            Button(link.name) { open(link) }
+                        }
+
+                        if deepLinks.links.isEmpty == false {
+                            Divider()
+                        }
+
+                        Button("Customize…") {
+                            UIState.shared.currentSheet = .deepLinkEditor
+                        }
+                    }
+                    .frame(width: 120)
+                }
+
+                Spacer()
+                    .frame(height: 40)
+
+                LabeledContent("App:") {
+                    HStack {
+                        Button("Install App", action: installApp)
+                            .disabled(isInstallingApp)
+
+                        if installStatusMessage.isNotEmpty {
+                            Text(installStatusMessage)
+                                .foregroundColor(.secondary)
+                                .font(.caption)
+                        }
+                    }
+                }
+
+                LabeledContent("Pairing:") {
+                    HStack {
+                        Button("Pair", action: pairDevice)
+                        Button("Unpair", action: unpairDevice)
+                    }
                 }
             }
-            HStack {
-                Button("Reboot", action: rebootDevice)
-            }
-            HStack {
-                Button("Pair", action: pairDevice)
-                Button("Unpair", action: unpairDevice)
-            }
+            .padding()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
         .tabItem {
             Label("System", systemImage: "gear")
         }
     }
 
-        
-
     private func labeled(_ title: String, value: String?) -> some View {
         LabeledContent(title + ":") {
             Text(value ?? "Unknown")
-                .textSelection(.enabled)
         }
+        .padding(.vertical, 3)
+        .copyable(value, named: title)
     }
     /// Opens a URL in the appropriate device app.
     func openURL() {
@@ -225,6 +248,7 @@ struct DeviceDetailView_Previews: PreviewProvider {
         DeviceDetailView(device: .preview, devicesController: DevicesController())
             .environmentObject(DeepLinksController())
             .environmentObject(WatchController())
+            .environmentObject(ToastCenter())
             .frame(width: 480, height: 360)
     }
 }

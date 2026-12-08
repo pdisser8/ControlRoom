@@ -37,24 +37,24 @@ struct SystemView: View {
             Form {
                 controlsSection
 
-                Group {
+                // Names, identifiers and folders are worth copying or opening whether or not the simulator is running.
                 Section {
                     LabeledContent("Device:") {
                         Text("\(simulator.name) – \(simulator.runtime?.description ?? "Unknown OS")")
-                            .textSelection(.enabled)
                     }
+                    .copyable("\(simulator.name) – \(simulator.runtime?.description ?? "Unknown OS")", named: "Device")
 
                     LabeledContent("Device ID:") {
                         Text(simulator.udid)
-                            .textSelection(.enabled)
                     }
                     .padding(.vertical, 5)
+                    .copyable(simulator.udid, named: "Device ID")
 
                     LabeledContent("Root path:") {
                         Text(simulator.urlForFilePath(.root).relativePath)
                             .truncationMode(.head)
-                            .textSelection(.enabled)
                     }
+                    .copyable(simulator.urlForFilePath(.root).relativePath, named: "Root Path")
 
                     HStack {
                         Spacer()
@@ -65,7 +65,7 @@ struct SystemView: View {
                     LabeledContent("Files path:") {
                         VStack(alignment: .leading) {
                             Text(simulator.urlForFilePath(.files).relativePath)
-                                .textSelection(.enabled)
+                                .copyable(simulator.urlForFilePath(.files).relativePath, named: "Files Path")
 
                             HStack(alignment: .bottom) {
                                 Text(dropHovering ? "Drop to copy" : "Drag files here to copy").font(.caption)
@@ -86,65 +86,67 @@ struct SystemView: View {
                     .padding(.vertical, 5)
                 }
 
-                Spacer()
-                    .frame(height: 40)
-
-                HStack {
-                    TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
-                    Button("Open", action: openURL)
-                    Menu("Saved Links") {
-                        ForEach(deepLinks.links) { link in
-                            Button(link.name) { open(link) }
-                        }
-
-                        if deepLinks.links.isEmpty == false {
-                            Divider()
-                        }
-
-                        Button("Customize…") {
-                            UIState.shared.currentSheet = .deepLinkEditor
-                        }
-                    }
-                    .frame(width: 120)
-                }
-
-                HStack {
-                    TextField("Root certificate:", text: $lastCertificateFilePath, prompt: Text("Enter the full path to a trusted root certificate"))
-                    Button("Add", action: addRootCertificate)
-                }
-
-                Spacer()
-                    .frame(height: 40)
-
-                LabeledContent("Data:") {
-                    HStack {
-                        Button("Trigger iCloud Sync", action: triggerSync)
-                        Button("Reset Keychain", action: resetKeychain)
-                        Button("Erase", action: eraseDevice)
-                    }
-                }
-
+                // Everything below acts on a running simulator.
                 Group {
-                    Section {
-                        LabeledContent("Copy pasteboard:") {
-                            HStack {
-                                Button("Simulator → Mac", action: copyPasteboardToMac)
-                                Button("Mac → Simulator", action: copyPasteboardToSim)
+                    Spacer()
+                        .frame(height: 40)
+
+                    HStack {
+                        TextField("Open URL:", text: $lastOpenURL, prompt: Text("Enter the URL or deep link you want to open"))
+                        Button("Open", action: openURL)
+                        Menu("Saved Links") {
+                            ForEach(deepLinks.links) { link in
+                                Button(link.name) { open(link) }
+                            }
+
+                            if deepLinks.links.isEmpty == false {
+                                Divider()
+                            }
+
+                            Button("Customize…") {
+                                UIState.shared.currentSheet = .deepLinkEditor
+                            }
+                        }
+                        .frame(width: 120)
+                    }
+
+                    HStack {
+                        TextField("Root certificate:", text: $lastCertificateFilePath, prompt: Text("Enter the full path to a trusted root certificate"))
+                        Button("Add", action: addRootCertificate)
+                    }
+
+                    Spacer()
+                        .frame(height: 40)
+
+                    LabeledContent("Data:") {
+                        HStack {
+                            Button("Trigger iCloud Sync", action: triggerSync)
+                            Button("Reset Keychain", action: resetKeychain)
+                            Button("Erase", action: eraseDevice)
+                        }
+                    }
+
+                    Group {
+                        Section {
+                            LabeledContent("Copy pasteboard:") {
+                                HStack {
+                                    Button("Simulator → Mac", action: copyPasteboardToMac)
+                                    Button("Mac → Simulator", action: copyPasteboardToSim)
+                                }
                             }
                         }
                     }
-                }
 
-                LabeledContent("Logging:") {
-                    HStack {
-                        if isLoggingEnabled {
-                            Button("Disable Logging", action: updateLogging)
-                            Button("Get Logs", action: getLogs)
-                        } else if !isLoggingEnabled {
-                            Button("Enable Logging", action: updateLogging)
+                    LabeledContent("Logging:") {
+                        HStack {
+                            if isLoggingEnabled {
+                                Button("Disable Logging", action: updateLogging)
+                                Button("Get Logs", action: getLogs)
+                            } else if !isLoggingEnabled {
+                                Button("Enable Logging", action: updateLogging)
+                            }
                         }
                     }
-                }
                 }
                 .disabled(isBooted == false)
             }
@@ -343,6 +345,7 @@ struct SystemView_Previews: PreviewProvider {
 			.environmentObject(preferences)
 			.environmentObject(DeepLinksController())
 			.environmentObject(WatchController())
+			.environmentObject(ToastCenter())
     }
 }
 

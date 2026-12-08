@@ -44,18 +44,31 @@ struct DeviceSidebarView: View {
     }
 
     var body: some View {
+        SidebarDeviceRow(statusColor: statusColor, symbolName: device.symbolName, title: device.name, subtitle: subtitle)
+    }
+}
+
+/// One row of a sidebar list: a status dot, an icon for the kind of device, its name and a line of
+/// detail. Physical devices and simulators both use it, so the two lists look the same.
+struct SidebarDeviceRow: View {
+    let statusColor: Color
+    let symbolName: String
+    let title: String
+    let subtitle: String
+
+    var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Circle()
                 .fill(statusColor)
                 .frame(width: 8, height: 8)
                 .accessibilityHidden(true)
 
-            Image(systemName: device.symbolName)
+            Image(systemName: symbolName)
                 .foregroundColor(.secondary)
                 .frame(width: 18)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(device.name)
+                Text(title)
                     .lineLimit(1)
                 if subtitle.isNotEmpty {
                     Text(subtitle)
