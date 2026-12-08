@@ -10,7 +10,7 @@ import SwiftUI
 
 struct AppSummaryView: View {
     let application: Application
-    var iconOverride: NSImage? = nil
+    var iconOverride: NSImage?
 
     var body: some View {
         HStack {

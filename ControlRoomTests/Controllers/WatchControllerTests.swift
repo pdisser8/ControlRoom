@@ -256,7 +256,9 @@ final class WatchControllerTests: XCTestCase {
         XCTAssertEqual(WatchRecorders.fileName(for: simulator, at: date), "ControlRoom-iPad Pro Worker 1-2026-12-08-14-05-09.mp4")
         XCTAssertEqual(WatchRecorders.fileName(for: WatchTarget(id: "X", name: "QA/iPad: 3", kind: .device), at: date), "ControlRoom-QA-iPad- 3-2026-12-08-14-05-09.mov")
     }
+}
 
+extension WatchControllerTests {
     // MARK: - Settings
 
     func testFolderAndIntervalAreRemembered() {
@@ -367,7 +369,10 @@ final class WatchControllerTests: XCTestCase {
     func testThumbnailIsScaledDownAndRejectsNonImages() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let pictureURL = folder.appendingPathComponent("big.png")
-        let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        let rep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 2000, pixelsHigh: 1000, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
         try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: pictureURL)
 
         let thumbnail = try XCTUnwrap(WatchController.thumbnail(at: pictureURL, maxPixelSize: 900))
@@ -377,71 +382,5 @@ final class WatchControllerTests: XCTestCase {
         let textURL = folder.appendingPathComponent("not-a-picture.png")
         try Data("hello".utf8).write(to: textURL)
         XCTAssertNil(WatchController.thumbnail(at: textURL))
-    }
-}
-
-/// Stands in for the devices and the clock: captures and timers happen only when a test says so.
-private final class FakeWatchWorld {
-    var now = Date(timeIntervalSince1970: 0)
-
-    private(set) var captures: [(id: String, destination: URL)] = []
-    private(set) var scheduled: [(delay: TimeInterval, work: () -> Void)] = []
-    private var completions: [(Result<Void, DeviceCtl.Error>) -> Void] = []
-    private var finishedCount = 0
-
-    private(set) var recordingStarts: [WatchTarget] = []
-    private(set) var recordingStops: [String] = []
-    private var recordingOnStarted: [String: () -> Void] = [:]
-    private var recordingOnFinished: [String: (Result<URL, DeviceCtl.Error>) -> Void] = [:]
-
-    /// The recorder reports that recording is under way.
-    func recordingStarted(_ id: String) {
-        recordingOnStarted[id]?()
-    }
-
-    /// The recorder reports that the recording has ended.
-    func recordingFinished(_ id: String, _ result: Result<URL, DeviceCtl.Error>) {
-        recordingOnFinished.removeValue(forKey: id)?(result)
-    }
-
-    var client: WatchClient {
-        WatchClient(
-            capture: { [unowned self] id, destination, completion in
-                captures.append((id, destination))
-                completions.append(completion)
-            },
-            schedule: { [unowned self] delay, work in
-                scheduled.append((delay, work))
-            },
-            startRecording: { [unowned self] target, onStarted, onFinished in
-                recordingStarts.append(target)
-                recordingOnStarted[target.id] = onStarted
-                recordingOnFinished[target.id] = onFinished
-            },
-            stopRecording: { [unowned self] id in
-                recordingStops.append(id)
-            }
-        )
-    }
-
-    /// Completes the oldest capture still in progress by writing `contents` where the picture was asked for.
-    func finishCapture(writing contents: String) {
-        let index = finishedCount
-        finishedCount += 1
-        try? Data(contents.utf8).write(to: captures[index].destination)
-        completions[index](.success(()))
-    }
-
-    /// Fails the oldest capture still in progress.
-    func failCapture(_ message: String) {
-        let index = finishedCount
-        finishedCount += 1
-        completions[index](.failure(.unknown(NSError(domain: "DeviceCtl", code: 1, userInfo: [NSLocalizedDescriptionKey: message]))))
-    }
-
-    /// Lets the oldest timer fire.
-    func runNextScheduled() {
-        guard scheduled.isEmpty == false else { return }
-        scheduled.removeFirst().work()
     }
 }

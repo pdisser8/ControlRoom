@@ -10,7 +10,7 @@ import SwiftUI
 
 struct AppIcon: View {
     let application: Application
-    var iconOverride: NSImage? = nil
+    var iconOverride: NSImage?
     let width: CGFloat
 
     var body: some View {

@@ -239,7 +239,11 @@ struct DeviceLocationView: View {
 
     var body: some View {
         LocationPickerView(
-            instructions: "Move the map, paste in coordinates or search for a location, then click Activate to make the device report your centered coordinate. Control Room keeps re-sending it so that apps which expect fresh GPS fixes, such as moving maps, go on using it. Click Stop Simulating to go back to the device’s real location.",
+            instructions: """
+                Move the map, paste in coordinates or search for a location, then click Activate to make the device report your centered coordinate. \
+                Control Room keeps re-sending it so that apps which expect fresh GPS fixes, such as moving maps, go on using it. \
+                Click Stop Simulating to go back to the device’s real location.
+                """,
             status: simulator.status,
             activate: simulator.activate,
             clear: simulator.stop

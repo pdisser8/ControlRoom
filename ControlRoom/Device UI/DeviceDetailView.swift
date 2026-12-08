@@ -240,8 +240,6 @@ struct DeviceDetailView: View {
     }
 }
 
-
-
 #if DEBUG
 struct DeviceDetailView_Previews: PreviewProvider {
     static var previews: some View {

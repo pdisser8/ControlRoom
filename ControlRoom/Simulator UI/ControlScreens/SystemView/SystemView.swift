@@ -244,7 +244,9 @@ struct SystemView: View {
                 .frame(height: 20)
         }
     }
+}
 
+extension SystemView {
     /// Launches the current device.
     func bootDevice() {
         SimCtl.boot(simulator)

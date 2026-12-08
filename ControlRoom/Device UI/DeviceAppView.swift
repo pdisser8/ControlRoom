@@ -10,6 +10,8 @@ import SwiftUI
 import Combine
 import AppKit
 
+// swiftlint:disable file_length
+
 /// Controls features relating to one specific app.
 struct DeviceAppView: View {
     @EnvironmentObject var preferences: Preferences
@@ -82,7 +84,7 @@ struct DeviceAppView: View {
         .tabItem {
             Label("App", systemImage: "app")
         }
-        .onAppear() {
+        .onAppear {
             loadApplications()
         }
         .onChange(of: shouldShowSystemApps) { _ in
@@ -216,7 +218,9 @@ struct DeviceAppView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
+}
 
+extension DeviceAppView {
     /// Launches the currently selected app.
     func launchApp() {
         DeviceCtl.launch(device.udid, appID: lastBundleID)
@@ -450,3 +454,4 @@ struct DeviceAppView_Previews: PreviewProvider {
             .environmentObject(DeepLinksController())
     }
 }
+// swiftlint:enable file_length

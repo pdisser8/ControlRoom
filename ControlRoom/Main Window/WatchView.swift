@@ -243,7 +243,7 @@ struct WatchTile: View {
                 if let image = status.image {
                     Image(nsImage: image)
                         .resizable()
-                        .aspectRatio(contentMode: .fit)
+                        .scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: 6))
                         .padding(6)
                 } else {

@@ -39,7 +39,6 @@ struct DeviceControlView: View {
     }
 }
 
-
 #if DEBUG
 struct DeviceControlView_Previews: PreviewProvider {
     static var previews: some View {

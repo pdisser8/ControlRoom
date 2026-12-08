@@ -63,7 +63,7 @@ struct Application: Hashable, Comparable {
         firstAppGroupFolderURL = URL(string: application.appGroupsFolderPaths?.first?.value ?? "")
         bundleURL = URL(string: application.bundlePath)
     }
-    
+
     init?(application: DeviceCtl.AppInfo) {
         // devicectl returns file:// URLs
         guard let url = URL(string: application.url) else { return nil }
@@ -72,7 +72,7 @@ struct Application: Hashable, Comparable {
         type = application.type
         displayName = application.name
         bundleIdentifier = application.bundleIdentifier
-        
+
         // Use the version info from devicectl directly
         versionNumber = application.version ?? ""
         buildNumber = application.bundleVersion ?? ""
@@ -80,7 +80,7 @@ struct Application: Hashable, Comparable {
         // Try to get icon from Info.plist if the URL is accessible
         let plistURL = url.appendingPathComponent("Info.plist")
         let plistDictionary = NSDictionary(contentsOf: plistURL)
-        
+
         imageURLs = Self.fetchIconName(plistDictionary: plistDictionary)
             .sorted(by: >)
             .compactMap { Bundle(url: url)?.urlForImageResource($0) }

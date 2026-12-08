@@ -135,7 +135,7 @@ struct DeviceFileBrowserView: View {
             .labelStyle(.iconOnly)
             .fixedSize()
 
-            pathBar
+            DeviceFilePathBar(browser: browser)
 
             if browser.isLoading {
                 ProgressView()
@@ -169,70 +169,9 @@ struct DeviceFileBrowserView: View {
             }
         }
     }
+}
 
-    /// The current location as clickable folders. When the whole path doesn't fit, the folders nearest
-    /// the top are folded into a "…" menu, so the current folder is always the part that stays in view.
-    private var pathBar: some View {
-        let components = browser.pathComponents
-
-        return ViewThatFits(in: .horizontal) {
-            ForEach(0..<components.count, id: \.self) { hiddenCount in
-                let isLastResort = hiddenCount == components.count - 1
-
-                crumbs(Array(components.dropFirst(hiddenCount)), hidden: Array(components.prefix(hiddenCount)))
-                    // Every layout but the last reports its full width, so the first one that truly fits wins.
-                    .fixedSize(horizontal: isLastResort == false, vertical: false)
-            }
-        }
-        .padding(.horizontal, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func crumbs(_ visible: [DeviceFileBrowser.PathComponent], hidden: [DeviceFileBrowser.PathComponent]) -> some View {
-        HStack(spacing: 2) {
-            if hidden.isNotEmpty {
-                Menu {
-                    ForEach(hidden) { component in
-                        Button(component.title) { browser.navigate(to: component.path) }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help("Enclosing folders")
-
-                crumbSeparator
-            }
-
-            ForEach(visible) { component in
-                let isCurrent = component == visible.last
-
-                Button {
-                    browser.navigate(to: component.path)
-                } label: {
-                    Label(component.title, systemImage: component.path.isEmpty ? "internaldrive" : "folder")
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .fontWeight(isCurrent ? .semibold : .regular)
-                }
-                .buttonStyle(.plain)
-                .foregroundColor(isCurrent ? .primary : .secondary)
-
-                if isCurrent == false {
-                    crumbSeparator
-                }
-            }
-        }
-    }
-
-    private var crumbSeparator: some View {
-        Image(systemName: "chevron.compact.right")
-            .foregroundColor(.secondary)
-            .accessibilityHidden(true)
-    }
-
+extension DeviceFileBrowserView {
     private var table: some View {
         Table(of: DeviceFileEntry.self, selection: $browser.selection, sortOrder: $browser.sortOrder) {
             TableColumn("Name", value: \.name) { entry in
@@ -360,7 +299,9 @@ struct DeviceFileBrowserView: View {
 
         return browser.selection.isEmpty ? items : "\(browser.selection.count) of \(items) selected"
     }
+}
 
+extension DeviceFileBrowserView {
     // MARK: - Actions
 
     private func chooseFilesToUpload() {
@@ -438,24 +379,6 @@ private final class DroppedURLCollector {
         lock.lock()
         collectedURLs.append(url)
         lock.unlock()
-    }
-}
-
-/// Finder's icon for each kind of file, looked up once per file extension.
-private enum FileIconCache {
-    private static var icons: [String: NSImage] = [:]
-
-    static func icon(for entry: DeviceFileEntry) -> NSImage {
-        let key = entry.isDirectory ? "/" : (entry.name as NSString).pathExtension.lowercased()
-
-        if let icon = icons[key] {
-            return icon
-        }
-
-        let contentType: UTType = entry.isDirectory ? .folder : (UTType(filenameExtension: key) ?? .data)
-        let icon = NSWorkspace.shared.icon(for: contentType)
-        icons[key] = icon
-        return icon
     }
 }
 

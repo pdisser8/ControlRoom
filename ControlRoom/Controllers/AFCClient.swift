@@ -58,7 +58,13 @@ enum AFCClient {
     ///
     /// Unlike a file transfer, cancelling really stops the work: removals that have not run yet don't run.
     @discardableResult
-    static func delete(deviceUDID: String, bundleIdentifier: String, items: [Item], progress: @escaping (_ removed: Int, _ total: Int) -> Void, completion: @escaping (Result<Int, Error>) -> Void) -> DeviceCtl.Cancellation {
+    static func delete(
+        deviceUDID: String,
+        bundleIdentifier: String,
+        items: [Item],
+        progress: @escaping (_ removed: Int, _ total: Int) -> Void,
+        completion: @escaping (Result<Int, Error>) -> Void
+    ) -> DeviceCtl.Cancellation {
         let cancellation = DeviceCtl.Cancellation()
 
         DispatchQueue.global(qos: .userInitiated).async {
@@ -68,6 +74,7 @@ enum AFCClient {
         return cancellation
     }
 
+    // swiftlint:disable:next function_body_length cyclomatic_complexity
     private static func deleteNow(deviceUDID: String, bundleIdentifier: String, items: [Item], cancellation: DeviceCtl.Cancellation, progress: (Int, Int) -> Void) -> Result<Int, Error> {
         guard let executablePath else {
             return .failure(failure("afcclient is not installed. Install it with “brew install libimobiledevice”."))
@@ -114,7 +121,8 @@ enum AFCClient {
             switch step {
             case .batch(let batch):
                 count = batch.count
-                result = DeviceCtlRunner.shared.runAndWait(executablePath, arguments: baseArguments, environmentOverrides: nil, timeout: 45, input: Data(batchInput(for: batch).utf8), mergesErrorOutput: true, cancellation: cancellation)
+                let input = Data(batchInput(for: batch).utf8)
+                result = DeviceCtlRunner.shared.runAndWait(executablePath, arguments: baseArguments, environmentOverrides: nil, timeout: 45, input: input, mergesErrorOutput: true, cancellation: cancellation)
             case .single(let path):
                 count = 1
                 result = DeviceCtlRunner.shared.runAndWait(executablePath, arguments: baseArguments + ["rm", "/" + path], environmentOverrides: nil, timeout: 30, mergesErrorOutput: true, cancellation: cancellation)

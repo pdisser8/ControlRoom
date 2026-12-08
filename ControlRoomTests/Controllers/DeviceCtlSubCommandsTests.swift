@@ -34,7 +34,7 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
           "--payload-url",
           "exampleapp://route?plan_id=AUTO1",
           "--terminate-existing",
-          "com.example.app",
+          "com.example.app"
         ]
       )
     }
@@ -82,7 +82,7 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
     }
 
       func testOpenURLForAppUnwrapsWrappedDeepLinkTarget() throws {
-        let wrappedURL = "https://example.com/launch?URL=exampleapp://registration?name=TEST_USER&company=Example%20Company&authToken=cbb24098-099a-42be-9c2d-afea56701eea&server=https%3A%2F%2Fapi.example.com%2Fsync%2F"
+        let wrappedURL = "https://example.com/launch?URL=exampleapp://registration?name=TEST_USER&company=Example%20Company&authToken=00000000-0000-0000-0000-000000000000&server=https%3A%2F%2Fapi.example.com%2Fsync%2F"
 
         let command: DeviceCtl.Command = .openURL(
           "DEVICE-ID",
@@ -101,9 +101,9 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
             "--device",
             "DEVICE-ID",
             "--payload-url",
-            "exampleapp://registration?name=TEST_USER&company=Example Company&authToken=cbb24098-099a-42be-9c2d-afea56701eea&server=https://api.example.com/sync/",
+            "exampleapp://registration?name=TEST_USER&company=Example Company&authToken=00000000-0000-0000-0000-000000000000&server=https://api.example.com/sync/",
             "--terminate-existing",
-            "com.example.app",
+            "com.example.app"
           ]
         )
       }
@@ -124,7 +124,7 @@ final class DeviceCtlSubCommandsTests: XCTestCase {
             "DEVICE-ID",
             "--payload-url",
             wrappedURL,
-            "com.apple.mobilesafari",
+            "com.apple.mobilesafari"
           ]
         )
       }
