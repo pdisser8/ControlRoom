@@ -234,37 +234,16 @@ struct DeviceControlsView: View {
 
 /// Simulates a location on a physical device, using the same map screen as the simulators.
 struct DeviceLocationView: View {
-    let device: DeviceCtl.Device
-
-    @State private var status = ""
+    /// Owned by the device's tab view, so the position keeps being re-sent while another tab is showing.
+    @ObservedObject var simulator: DeviceLocationSimulator
 
     var body: some View {
         LocationPickerView(
-            instructions: "Move the map, paste in coordinates or search for a location, then click Activate to make the device report your centered coordinate. Click Stop Simulating to go back to its real location.",
-            status: status,
-            activate: { coordinate in
-                DeviceCtl.setLocation(device.udid, latitude: coordinate.latitude, longitude: coordinate.longitude) { result in
-                    show(result, success: String(format: "The device is reporting %.5f, %.5f.", coordinate.latitude, coordinate.longitude))
-                }
-            },
-            clear: {
-                DeviceCtl.clearLocation(device.udid) { result in
-                    show(result, success: "The device is reporting its real location again.")
-                }
-            }
+            instructions: "Move the map, paste in coordinates or search for a location, then click Activate to make the device report your centered coordinate. Control Room keeps re-sending it so that apps which expect fresh GPS fixes, such as moving maps, go on using it. Click Stop Simulating to go back to the device’s real location.",
+            status: simulator.status,
+            activate: simulator.activate,
+            clear: simulator.stop
         )
-    }
-
-    /// devicectl answers on a background queue.
-    private func show(_ result: Result<Void, DeviceCtl.Error>, success: String) {
-        DispatchQueue.main.async {
-            switch result {
-            case .success:
-                status = success
-            case .failure(let error):
-                status = "Couldn’t change the location: \(error.displayMessage)"
-            }
-        }
     }
 }
 

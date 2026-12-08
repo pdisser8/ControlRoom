@@ -98,6 +98,7 @@
 		FFAFA3D9D59265F62D69C1C3 /* AFCClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48146B6E048140EBA030A050 /* AFCClient.swift */; };
 		C800EFD22F2A6A220079C3F2 /* DeviceSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800EFD12F2A6A220079C3F2 /* DeviceSidebarView.swift */; };
 		C800EFD42F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */; };
+		B01A222C9824188EBB286F62 /* DeviceLocationSimulatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */; };
 		E81C0AB3EF5B61F3E18F0D93 /* DeviceProcessesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */; };
 		1D75B46D348CEEED5B6469C2 /* DeviceControlsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB566CCE91EA5D985FB7915C /* DeviceControlsTests.swift */; };
 		330130797C5D8A959714A7C3 /* AFCClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6086F108AFEBEB4A892A1663 /* AFCClientTests.swift */; };
@@ -105,6 +106,7 @@
 		C800EFD82F2A7CE50079C3F2 /* DeviceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C800EFD72F2A7CE50079C3F2 /* DeviceDetailView.swift */; };
 		C857B71A2F3664E000FDA7DF /* DeviceControlView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C857B7192F3664E000FDA7DF /* DeviceControlView.swift */; };
 		C8ACACE82F32818000199D23 /* DeviceAppView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8ACACE72F32817B00199D23 /* DeviceAppView.swift */; };
+		C1AB93B1F1BE798981DBAE4F /* DeviceLocationSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E809044E4C86D213D12B119A /* DeviceLocationSimulator.swift */; };
 		6DB2F71F88F9AFF7CC787926 /* DeviceProcessesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2356BC1ED8E7049D4E143C33 /* DeviceProcessesView.swift */; };
 		9FA4B22525327C787E020F79 /* DeviceProcesses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9543D565C59C375DE201FF2E /* DeviceProcesses.swift */; };
 		E1CF3872E31BABF499D7BD66 /* DeviceControlsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BF415EFFB179831A7CAB207 /* DeviceControlsView.swift */; };
@@ -228,6 +230,7 @@
 		48146B6E048140EBA030A050 /* AFCClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AFCClient.swift; sourceTree = "<group>"; };
 		C800EFD12F2A6A220079C3F2 /* DeviceSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceSidebarView.swift; sourceTree = "<group>"; };
 		C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceCtlSubCommandsTests.swift; sourceTree = "<group>"; };
+		A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLocationSimulatorTests.swift; sourceTree = "<group>"; };
 		C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProcessesTests.swift; sourceTree = "<group>"; };
 		DB566CCE91EA5D985FB7915C /* DeviceControlsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceControlsTests.swift; sourceTree = "<group>"; };
 		6086F108AFEBEB4A892A1663 /* AFCClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AFCClientTests.swift; sourceTree = "<group>"; };
@@ -235,6 +238,7 @@
 		C800EFD72F2A7CE50079C3F2 /* DeviceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceDetailView.swift; sourceTree = "<group>"; };
 		C857B7192F3664E000FDA7DF /* DeviceControlView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceControlView.swift; sourceTree = "<group>"; };
 		C8ACACE72F32817B00199D23 /* DeviceAppView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceAppView.swift; sourceTree = "<group>"; };
+		E809044E4C86D213D12B119A /* DeviceLocationSimulator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceLocationSimulator.swift; sourceTree = "<group>"; };
 		2356BC1ED8E7049D4E143C33 /* DeviceProcessesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProcessesView.swift; sourceTree = "<group>"; };
 		9543D565C59C375DE201FF2E /* DeviceProcesses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceProcesses.swift; sourceTree = "<group>"; };
 		7BF415EFFB179831A7CAB207 /* DeviceControlsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceControlsView.swift; sourceTree = "<group>"; };
@@ -539,6 +543,7 @@
 			isa = PBXGroup;
 			children = (
 				C800EFD32F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift */,
+				A3701F6137483F49240BE426 /* DeviceLocationSimulatorTests.swift */,
 				C08F206520B9B282295ACE16 /* DeviceProcessesTests.swift */,
 				DB566CCE91EA5D985FB7915C /* DeviceControlsTests.swift */,
 				6086F108AFEBEB4A892A1663 /* AFCClientTests.swift */,
@@ -553,6 +558,7 @@
 			children = (
 				C857B7192F3664E000FDA7DF /* DeviceControlView.swift */,
 				C8ACACE72F32817B00199D23 /* DeviceAppView.swift */,
+				E809044E4C86D213D12B119A /* DeviceLocationSimulator.swift */,
 				2356BC1ED8E7049D4E143C33 /* DeviceProcessesView.swift */,
 				9543D565C59C375DE201FF2E /* DeviceProcesses.swift */,
 				7BF415EFFB179831A7CAB207 /* DeviceControlsView.swift */,
@@ -751,6 +757,7 @@
 				511BA59223F4031F00E3E660 /* ControlView.swift in Sources */,
 				5534158223FE0539005C0A41 /* Contributors.swift in Sources */,
 				C8ACACE82F32818000199D23 /* DeviceAppView.swift in Sources */,
+				C1AB93B1F1BE798981DBAE4F /* DeviceLocationSimulator.swift in Sources */,
 				6DB2F71F88F9AFF7CC787926 /* DeviceProcessesView.swift in Sources */,
 				9FA4B22525327C787E020F79 /* DeviceProcesses.swift in Sources */,
 				E1CF3872E31BABF499D7BD66 /* DeviceControlsView.swift in Sources */,
@@ -833,6 +840,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C800EFD42F2A6FB50079C3F2 /* DeviceCtlSubCommandsTests.swift in Sources */,
+				B01A222C9824188EBB286F62 /* DeviceLocationSimulatorTests.swift in Sources */,
 				E81C0AB3EF5B61F3E18F0D93 /* DeviceProcessesTests.swift in Sources */,
 				1D75B46D348CEEED5B6469C2 /* DeviceControlsTests.swift in Sources */,
 				330130797C5D8A959714A7C3 /* AFCClientTests.swift in Sources */,

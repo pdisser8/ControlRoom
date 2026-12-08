@@ -12,6 +12,14 @@ import SwiftUI
 struct DeviceControlView: View {
     let device: DeviceCtl.Device
     @ObservedObject var devicesController: DevicesController
+    /// Lives here rather than in the Location tab so that a simulated position stays current on every tab.
+    @StateObject private var locationSimulator: DeviceLocationSimulator
+
+    init(device: DeviceCtl.Device, devicesController: DevicesController) {
+        self.device = device
+        self.devicesController = devicesController
+        _locationSimulator = StateObject(wrappedValue: DeviceLocationSimulator(client: .live(deviceID: device.udid)))
+    }
 
     var body: some View {
         TabView {
@@ -22,7 +30,7 @@ struct DeviceControlView: View {
             // Screenshot, appearance and orientation
             DeviceControlsView(device: device)
             // Location simulation, on the same map screen the simulators use
-            DeviceLocationView(device: device)
+            DeviceLocationView(simulator: locationSimulator)
             // What is running on the device, and quitting one of them
             DeviceProcessesView(device: device)
             // Diagnostics tab removed – DeviceDiagnosticsView not yet implemented
