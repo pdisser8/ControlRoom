@@ -12,6 +12,8 @@ import SwiftUI
 struct SplitLayoutView: View {
     @ObservedObject var controller: SimulatorsController
     @StateObject private var devicesController = DevicesController()
+    /// Captures the screens being watched. Lives here so watching carries on whatever the window is showing.
+    @StateObject private var watchController = WatchController()
 
     @State private var sidebarMode: SidebarMode = .simulators
     @State private var selectedDeviceID: String?
@@ -61,9 +63,12 @@ struct SplitLayoutView: View {
                         Text("Select a device from the list.")
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                case .watch:
+                    WatchView(watch: watchController)
                 }
             }
         }
+        .environmentObject(watchController)
     }
 
     func copyFilesFromProviders(_ providers: [NSItemProvider], toFilePath filePath: Simulator.FilePathKind) -> Bool {

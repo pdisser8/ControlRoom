@@ -11,6 +11,8 @@ import SwiftUI
 enum SidebarMode {
     case simulators
     case devices
+    /// A wall of live thumbnails of the devices and simulators being watched.
+    case watch
 }
 
 /// Shows the list of available simulators, allowing selection, filtering, and deletion.
@@ -18,6 +20,7 @@ struct SidebarView: View {
     @EnvironmentObject var preferences: Preferences
     @ObservedObject var controller: SimulatorsController
     @ObservedObject var devicesController: DevicesController
+    @EnvironmentObject var watch: WatchController
     @Binding var sidebarMode: SidebarMode
     @Binding var selectedDeviceID: String?
 
@@ -51,6 +54,7 @@ struct SidebarView: View {
             Picker("", selection: $sidebarMode) {
                 Text("Simulators").tag(SidebarMode.simulators)
                 Text("Devices").tag(SidebarMode.devices)
+                Text("Watch").tag(SidebarMode.watch)
             }
             .pickerStyle(.segmented)
             .padding([.horizontal, .top], 8)
@@ -100,12 +104,22 @@ struct SidebarView: View {
                                             if DeviceHub.isAvailable {
                                                 Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
                                             }
+
+                                            Button(watch.isWatching(device.udid) ? "Stop Watching" : "Start Watching") {
+                                                watch.toggle(WatchTarget(device: device))
+                                            }
                                         }
                                 }
                             }
                         }
                     }
                     .listStyle(.sidebar)
+                case .watch:
+                    WatchSidebarView(
+                        watch: watch,
+                        devices: filteredDevices.filter { $0.connectionState == .connected },
+                        simulators: controller.simulators.filter { $0.state == .booted }
+                    )
                 }
             }
 
@@ -142,10 +156,14 @@ struct SidebarView: View {
             }
         }
         .onChange(of: sidebarMode) { newMode in
-            if newMode == .devices {
+            switch newMode {
+            case .devices:
                 devicesController.reload()
                 controller.selectedSimulatorIDs.removeAll()
-            } else {
+            case .watch:
+                // The watch list offers devices too, so they need to be kept up to date here as well.
+                devicesController.startMonitoring()
+            case .simulators:
                 devicesController.stopMonitoring()
             }
         }
@@ -203,5 +221,6 @@ struct SidebarView_Previews: PreviewProvider {
             selectedDeviceID: .constant(nil)
         )
         .environmentObject(preferences)
+        .environmentObject(WatchController())
     }
 }

@@ -13,8 +13,15 @@ import SwiftUI
 struct SystemView: View {
     let simulator: Simulator
 
+    /// Takes screenshots and records video. Owned by the control view, so a recording carries on while another tab is showing.
+    @ObservedObject var captureController: CaptureController
+
+    /// The capture settings shared with the Settings window, so a file type chosen here is the one used everywhere.
+    @AppStorage("captureSettings") private var captureSettings = CaptureSettings(imageFormat: .png, videoFormat: .h264, display: .internal, mask: .ignored, saveURL: .desktop)
+
     @EnvironmentObject var preferences: Preferences
     @EnvironmentObject var deepLinks: DeepLinksController
+    @EnvironmentObject var watch: WatchController
 
     @AppStorage("CRApps_LastOpenURL") private var lastOpenURL = ""
     @AppStorage("CRApps_LastCertificateFilePath") private var lastCertificateFilePath = ""
@@ -28,6 +35,9 @@ struct SystemView: View {
     var body: some View {
         ScrollView {
             Form {
+                controlsSection
+
+                Group {
                 Section {
                     LabeledContent("Device:") {
                         Text("\(simulator.name) – \(simulator.runtime?.description ?? "Unknown OS")")
@@ -135,6 +145,8 @@ struct SystemView: View {
                         }
                     }
                 }
+                }
+                .disabled(isBooted == false)
             }
             .padding()
         }
@@ -144,6 +156,101 @@ struct SystemView: View {
         .onAppear {
             isLoggingEnabled = UserDefaults.standard.bool(forKey: "\(simulator.udid).logging")
         }
+    }
+
+    private var isBooted: Bool {
+        simulator.state == .booted
+    }
+
+    /// Power, screenshot and recording. These used to be buttons in the window's toolbar.
+    private var controlsSection: some View {
+        Section {
+            LabeledContent("Simulator:") {
+                HStack {
+                    if simulator.state != .booted {
+                        Button("Boot", action: bootDevice)
+                    }
+
+                    if simulator.state != .shutdown {
+                        Button("Shutdown", action: shutdownDevice)
+                    }
+
+                    Button(watch.isWatching(simulator.udid) ? "Stop Watching" : "Start Watching") {
+                        watch.toggle(WatchTarget(simulator: simulator))
+                    }
+                    .disabled(isBooted == false && watch.isWatching(simulator.udid) == false)
+                    .help("Keep an up-to-date picture of this simulator’s screen in the Watch tab")
+                }
+            }
+
+            Group {
+                LabeledContent("Screenshot:") {
+                    HStack {
+                        Button("Take Screenshot") {
+                            captureController.takeScreenshot(of: simulator)
+                        }
+
+                        Picker("Screenshot file type", selection: $captureSettings.imageFormat) {
+                            ForEach(SimCtl.IO.ImageFormat.allCases, id: \.self) { format in
+                                Text(format.rawValue.uppercased()).tag(format)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        .help("The file type screenshots are saved as")
+                    }
+                }
+
+                LabeledContent("Recording:") {
+                    HStack {
+                        if captureController.recordingProcess == nil {
+                            Button("Start Recording") {
+                                captureController.startRecordingVideo(of: simulator)
+                            }
+                        } else {
+                            Button("Stop Recording", action: captureController.stopRecordingVideo)
+                        }
+
+                        Picker("Recording file type", selection: $captureSettings.videoFormat) {
+                            ForEach(SimCtl.IO.VideoFormat.all, id: \.self) { format in
+                                if format == .divider {
+                                    Divider()
+                                } else {
+                                    Text(format.name).tag(format)
+                                }
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                        // The file type is fixed when a recording starts.
+                        .disabled(captureController.recordingProcess != nil)
+                        .help("The file type recordings are saved as")
+
+                        if captureController.exportProgress < 1 {
+                            ProgressView(value: captureController.exportProgress)
+                                .frame(width: 80)
+                            Text("Saving \(captureController.exportDescription)…")
+                                .foregroundColor(.secondary)
+                                .font(.caption)
+                        }
+                    }
+                }
+            }
+            .disabled(isBooted == false)
+
+            Spacer()
+                .frame(height: 20)
+        }
+    }
+
+    /// Launches the current device.
+    func bootDevice() {
+        SimCtl.boot(simulator)
+    }
+
+    /// Terminates the current device.
+    func shutdownDevice() {
+        SimCtl.shutdown(simulator.udid)
     }
 
     /// Starts an immediate iCloud sync.
@@ -232,8 +339,10 @@ struct SystemView_Previews: PreviewProvider {
     static var previews: some View {
 		let preferences = Preferences()
 
-		SystemView(simulator: .example)
+		SystemView(simulator: .example, captureController: CaptureController())
 			.environmentObject(preferences)
+			.environmentObject(DeepLinksController())
+			.environmentObject(WatchController())
     }
 }
 

@@ -12,6 +12,7 @@ import AppKit
 /// Presents basic system info for a physical device returned by devicectl.
 struct DeviceDetailView: View {
     @EnvironmentObject var deepLinks: DeepLinksController
+    @EnvironmentObject var watch: WatchController
     @AppStorage("CRApps_LastOpenURL") private var lastOpenURL = ""
     @AppStorage("CRApps_ShowSystemApps") private var shouldShowSystemApps = true
     @State private var installStatusMessage = ""
@@ -48,11 +49,16 @@ struct DeviceDetailView: View {
                     .fontWeight(.semibold)
             }
             .font(.subheadline)
-            if DeviceHub.isAvailable {
-                HStack {
+            HStack {
+                if DeviceHub.isAvailable {
                     Button("Open in Device Hub") { DeviceHub.open(deviceID: device.udid) }
                         .help("See this device’s screen live and control it from your Mac")
                 }
+
+                Button(watch.isWatching(device.udid) ? "Stop Watching" : "Start Watching") {
+                    watch.toggle(WatchTarget(device: device))
+                }
+                .help("Keep an up-to-date picture of this device’s screen in the Watch tab")
             }
             HStack {
                 Button("Install App", action: installApp)
@@ -217,6 +223,8 @@ struct DeviceDetailView: View {
 struct DeviceDetailView_Previews: PreviewProvider {
     static var previews: some View {
         DeviceDetailView(device: .preview, devicesController: DevicesController())
+            .environmentObject(DeepLinksController())
+            .environmentObject(WatchController())
             .frame(width: 480, height: 360)
     }
 }

@@ -260,6 +260,26 @@ final class DeviceControlsTests: XCTestCase {
         XCTAssertEqual(DeviceControlsView.elapsedText(from: start, to: start.addingTimeInterval(-5)), "0:00")
     }
 
+    // MARK: - Capture settings
+
+    func testFileTypeChosenInTheSystemTabIsTheOneCapturesUse() {
+        // The System tab's dropdowns write the shared capture settings; the capture controller reads them when it captures.
+        let defaults = UserDefaults.standard
+        let original = defaults.string(forKey: "captureSettings")
+        defer { defaults.set(original, forKey: "captureSettings") }
+
+        var settings = CaptureSettings(imageFormat: .png, videoFormat: .h264, display: .internal, mask: .ignored, saveURL: .desktop)
+        settings.imageFormat = .jpeg
+        settings.videoFormat = .mediumGif
+        defaults.set(settings.rawValue, forKey: "captureSettings")
+
+        let capture = CaptureController()
+
+        XCTAssertEqual(capture.imageFormatString, "JPEG")
+        XCTAssertEqual(capture.videoFormatString, "GIF (Medium)")
+        XCTAssertEqual(capture.makeScreenshotFilename(format: capture.settings.imageFormat).pathExtension, "jpeg")
+    }
+
     // MARK: - Clipboard
 
     func testClipboardGoesEachWay() {

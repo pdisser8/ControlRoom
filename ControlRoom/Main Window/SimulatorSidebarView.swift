@@ -14,6 +14,8 @@ struct SimulatorSidebarView: View {
     var simulator: Simulator
     let canShowContextualMenu: Bool
 
+    @EnvironmentObject var watch: WatchController
+
     @State private var action: Action?
     @State private var newName: String
 
@@ -70,6 +72,11 @@ struct SimulatorSidebarView: View {
                 Button("Delete...") { action = .delete }
                 Divider()
                 Button("Open in Finder") { performAction(.openRoot) }
+                Divider()
+                Button(watch.isWatching(simulator.udid) ? "Stop Watching" : "Start Watching") {
+                    watch.toggle(WatchTarget(simulator: simulator))
+                }
+                .disabled(simulator.state != .booted && watch.isWatching(simulator.udid) == false)
             }
         )
         .sheet(item: $action) { action in
@@ -122,5 +129,6 @@ struct SimulatorSidebarView: View {
 struct SimulatorSidebarView_Previews: PreviewProvider {
     static var previews: some View {
         SimulatorSidebarView(simulator: .example, canShowContextualMenu: true)
+            .environmentObject(WatchController())
     }
 }

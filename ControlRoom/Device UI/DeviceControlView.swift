@@ -44,6 +44,9 @@ struct DeviceControlView: View {
 struct DeviceControlView_Previews: PreviewProvider {
     static var previews: some View {
         DeviceControlView(device: .preview, devicesController: DevicesController())
+            .environmentObject(Preferences())
+            .environmentObject(DeepLinksController())
+            .environmentObject(WatchController())
             .frame(width: 700, height: 400)
     }
 }
